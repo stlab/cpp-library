@@ -14,17 +14,20 @@
 # when this module is loaded.
 
 # Registers a project-local dependency mapping for find_dependency() generation.
-# - Precondition: TARGET is a namespaced target (e.g., "Qt6::Core", "stlab::enum-ops") or non-namespaced (e.g., "opencv_core")
+# - TARGET is a target name or one complete generator-expression link entry.
 # - Postcondition: FIND_DEPENDENCY_CALL overrides TARGET's requirement only for libraries
 #   declared in this CMake project, including its non-project subdirectories
 # - FIND_DEPENDENCY_CALL should be the complete arguments to find_dependency(), including version if needed
 # - Multiple components of the same package (same name+version+args) are automatically merged into one call
+# - Exact expression mappings contribute requirements without evaluating their conditions;
+#   unmapped expressions remain excluded. Map each installed link entry separately.
 # - Examples:
 #   - cpp_library_map_dependency("Qt6::Core" "Qt6 6.5.0 COMPONENTS Core")
 #   - cpp_library_map_dependency("Qt6::Widgets" "Qt6 6.5.0 COMPONENTS Widgets")
 #     → Generates: find_dependency(Qt6 6.5.0 COMPONENTS Core Widgets)
 #   - cpp_library_map_dependency("stlab::enum-ops" "stlab-enum-ops 1.0.0")
 #   - cpp_library_map_dependency("opencv_core" "OpenCV 4.5.0")
+#   - cpp_library_map_dependency("$<INSTALL_INTERFACE:$<1:Fake::dep>>" "Fake 1.0 CONFIG")
 # - Note: Most namespaced dependencies work automatically; only use when automatic detection fails or special syntax needed
 function(cpp_library_map_dependency TARGET FIND_DEPENDENCY_CALL)
     string(SHA256 project_key "${PROJECT_BINARY_DIR}")
@@ -64,10 +67,6 @@ function(_cpp_library_generate_dependencies OUTPUT_VAR TARGET_NAME NAMESPACE)
     
     # Process each linked library
     foreach(LIB IN LISTS LINK_LIBS)
-        if(LIB MATCHES "^\\$<")
-            continue()
-        endif()
-        
         set(FIND_DEP_CALL "")
         
         # Check for custom mapping first (allows overrides for non-namespaced targets)
@@ -78,6 +77,9 @@ function(_cpp_library_generate_dependencies OUTPUT_VAR TARGET_NAME NAMESPACE)
             # Use explicit custom mapping
             set(FIND_DEP_CALL "${CUSTOM_MAPPING}")
             message(DEBUG "cpp-library: Using custom mapping for ${LIB}: ${CUSTOM_MAPPING}")
+        elseif(LIB MATCHES "^\\$<")
+            # Explicit mappings describe opaque install expressions without evaluating build conditions.
+            continue()
         else()
             # Use tracked dependency data from provider
             _cpp_library_resolve_dependency("${LIB}" "${NAMESPACE}" FIND_DEP_CALL UNVERIFIED_DEP)
