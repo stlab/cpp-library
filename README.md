@@ -42,6 +42,29 @@ For custom target setup, see [`cpp_library_set_version()`](#cpp_library_set_vers
 For non-namespaced dependency targets, see [dependency mapping](#non-namespaced-target-error).
 For automatic standalone header checks, see [public-header compilation](#public-header-compilation).
 
+### Coding-agent client review
+
+When a coding assistant reviews or updates a cpp-library client, identify the
+cpp-library release or source revision pinned by the client. Consult that
+revision's README and implementation before recommending changes. Historical
+workarounds or the latest release do not define behavior for an older pinned
+revision.
+
+Use the setup and dependency lifecycle above rather than rebuilding toolkit
+behavior in the client:
+
+- Load CPM and cpp-library, enable dependency tracking before `project()`, select
+  `CXX`, initialize `CTest` at directory scope, and call `cpp_library_setup()`
+  before declaring dependencies.
+- Use existing setup parameters and shared defaults for language standard,
+  compiler extensions, licenses, documentation, testing, and installation.
+- Use normal CPM source consumption. Treat installation as a separate explicit
+  requirement and do not combine source-fetched dependencies with installation
+  unless the required packages are available as installed packages.
+- Reproduce suspected toolkit gaps before recommending a client workaround.
+  Keep reusable packaging fixes and tests in cpp-library, and do not add or run
+  bespoke installed-package consumption tests in client projects.
+
 ## Quick Start
 
 The easiest way to create a new library project using cpp-library is with the `setup.cmake` script. This interactive script will guide you through creating a new project with the correct structure, downloading dependencies, and generating all necessary files.
