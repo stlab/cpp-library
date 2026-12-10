@@ -408,6 +408,9 @@ To update to a newer version:
 
 1. Change the version in your `CPMAddPackage` call: `CPMAddPackage("gh:stlab/cpp-library@X.Y.Z")`
 2. Regenerate template files: `cmake --preset=init && cmake --build --preset=init`
+3. If the project deploys documentation to GitHub Pages, allow the release tags
+   in the `github-pages` environment under **Settings** → **Environments** →
+   **Deployment branches and tags**, for example `v*`
 
 ### Setting Up GitHub Repository
 
