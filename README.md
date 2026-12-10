@@ -409,8 +409,10 @@ To update to a newer version:
 1. Change the version in your `CPMAddPackage` call: `CPMAddPackage("gh:stlab/cpp-library@X.Y.Z")`
 2. Regenerate template files: `cmake --preset=init && cmake --build --preset=init`
 3. If the project deploys documentation to GitHub Pages, allow the release tags
-   in the `github-pages` environment under **Settings** → **Environments** →
-   **Deployment branches and tags**, for example `v*`
+   in the `github-pages` environment. Under **Settings** → **Environments** →
+   **Deployment branches and tags**, choose **Selected branches and tags**,
+   add a rule with **Ref type** set to **Tag**, and use a pattern that matches
+   the release tags, for example `v*`
 
 ### Setting Up GitHub Repository
 
@@ -436,8 +438,9 @@ To enable automatic documentation deployment to GitHub Pages:
 1. Go to your repository **Settings** → **Pages**
 2. Under **Source**, select **GitHub Actions**
 3. Go to **Settings** → **Environments** → **github-pages**
-4. Under **Deployment branches and tags**, allow the tags that trigger releases,
-   such as `v*`
+4. Under **Deployment branches and tags**, choose **Selected branches and tags**,
+   add a rule with **Ref type** set to **Tag**, and enter a pattern that matches
+   the tags that trigger releases, such as `v*`
 5. Publish a release to trigger the documentation build
 
 Your documentation will be automatically built and deployed to `https://your-org.github.io/your-library/` when you publish a GitHub release.
