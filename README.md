@@ -220,12 +220,14 @@ Installation is strongly discouraged: an installed package's dependencies might 
 installed or available to a downstream consumer, so its `find_dependency()` calls can fail.
 cpp-library does not automatically install dependencies.
 
-For installation, install required dependencies separately before configuring the
-component, and configure CPM to use those installed packages. Installing a component
-against dependencies fetched from source in the same build is not supported.
-Source consumption requires no special build/install-interface wrappers.
+For installation, either resolve dependencies from separately installed packages,
+or explicitly map their external install-interface links as described in
+[source-built dependencies](#source-built-dependencies). The latter lets you build
+against CPM source targets without exporting those targets as part of your package.
+Downstream users still need the dependencies' installed packages.
+Source-only consumption requires no special build/install-interface wrappers.
 CMake checks installation exports during configuration/generation, before
-`cmake --install` runs. For source-only builds without installed dependencies,
+`cmake --install` runs. For source-only builds that do not need installation,
 disable the component's installation option. The generated `default`, `test`,
 `docs`, `clang-tidy`, and `init` presets do this automatically; the `install`
 preset enables it. Presets use your package's installation-option name, including
@@ -326,11 +328,9 @@ package's files are installed; cpp-library does not discover dependency licenses
 #### Dependency Handling in Installed Packages
 
 Declare public dependencies with ordinary `target_link_libraries()` calls, using
-`INTERFACE` for header-only libraries or `PUBLIC` for compiled libraries. Do not add
-build/install-interface wrappers to make source-built dependencies installable.
-For installation, clients must
-resolve dependencies from their separately installed packages, as described in
-[installation guidance](#installation-strongly-discouraged).
+`INTERFACE` for header-only libraries or `PUBLIC` for compiled libraries.
+For installation against source-built external targets, use the explicit
+[source-built dependency mapping](#source-built-dependencies).
 
 cpp-library automatically generates `find_dependency()` calls in the installed CMake
 package configuration. Build-only links do not generate installed requirements.
@@ -360,10 +360,10 @@ cpp_library_setup(
 CPMAddPackage("gh:stlab/stlab-enum-ops@1.0.0")
 find_package(Boost 1.79 COMPONENTS filesystem)
 
+set(enum_install "$<INSTALL_INTERFACE:$<1:stlab::enum-ops>>")
+cpp_library_map_dependency("${enum_install}" "stlab-enum-ops 1.0.0 CONFIG")
 target_link_libraries(my-library INTERFACE
-    stlab::enum-ops
-    Boost::filesystem
-)
+    "$<BUILD_INTERFACE:stlab::enum-ops>" "${enum_install}" Boost::filesystem)
 ```
 
 **Non-namespaced targets:** For targets like `opencv_core` where the package name cannot be inferred, add explicit mapping:
@@ -378,6 +378,62 @@ Mappings apply only to libraries declared in the same CMake project, including
 subdirectories that do not call `project()`. They override automatic tracking within
 that project, but do not affect parent, nested, or sibling projects. Declare a mapping
 in each project that needs it.
+
+#### Source-built dependencies
+
+When CPM or `add_subdirectory()` creates an external dependency target in your
+build, a bare public link can make CMake reject your installation export because
+the dependency is outside your export set. Keep the real target in the build
+interface, defer its external installed target name, and map the **exact installed
+link expression**:
+
+```cmake
+# After cpp_library_setup() and dependency acquisition:
+set(dep_install "$<INSTALL_INTERFACE:$<1:Fake::dep>>")
+cpp_library_map_dependency("${dep_install}" "Fake 1.0 COMPONENTS Core CONFIG")
+target_link_libraries(my-library INTERFACE
+    "$<BUILD_INTERFACE:Fake::dep>" "${dep_install}")
+```
+
+Replace `Fake::dep` with the dependency's installed target name and `Fake 1.0
+COMPONENTS Core CONFIG` with its actual package, version, components, and discovery
+mode. The build target can have a different name. Use `PUBLIC` instead of
+`INTERFACE` for a compiled library.
+
+The nested `$<1:...>` preserves the external name without making CMake require the
+source target in your export set. A plain `$<INSTALL_INTERFACE:Fake::dep>` still
+resolves the local target and does not solve that export error. A target-name
+mapping alone does not match a generator-expression link.
+
+Mappings describe one complete link-list entry and one package requirement.
+For several packages, use separate mapped link entries; do not put a
+semicolon-separated target list inside one mapped expression. Declare every
+installed requirement explicitly. Unmapped generator expressions retain their
+existing exclusion from dependency generation; they are not automatically
+verified or interpreted.
+
+CMake preserves conditions in the installed link interface. Map each conditional
+entry to its package requirement, for example:
+
+```cmake
+set(dep_install "$<INSTALL_INTERFACE:$<$<CONFIG:Debug>:Fake::dep>>")
+cpp_library_map_dependency("${dep_install}" "Fake 1.0 COMPONENTS Core CONFIG")
+target_link_libraries(my-library INTERFACE
+    "$<BUILD_INTERFACE:Fake::dep>" "${dep_install}")
+```
+
+The generated config always includes the mapped requirement, even if the
+producer's configuration does not activate the link. This conservative union
+also covers consumer-time target-property conditions; cpp-library does not
+evaluate them during configuration. Component mappings for the same package,
+version, and discovery arguments merge as usual. An unused mapping adds no
+requirement. Do not map build-only entries unless you intend to declare an
+installed requirement.
+
+After installation, confirm that your package's `Config.cmake` contains the
+mapped `find_dependency()` calls and its `Targets.cmake` retains external target
+names and conditions, not local build targets or source paths. Dependency packages
+are not bundled or installed automatically.
 
 ### Updating cpp-library
 
@@ -703,7 +759,8 @@ This produces:
 cpp_library_map_dependency(target find_dependency_call)
 ```
 
-Maps a dependency target to custom `find_dependency()` arguments for the declaring
+Maps a dependency target or exact generator-expression link entry to custom
+`find_dependency()` arguments for the declaring
 CMake project only. Mappings override automatic tracking in that project, including
 non-project subdirectories; independent projects do not share mappings.
 Use this for non-namespaced targets like `opencv_core` where the package name cannot
@@ -717,6 +774,10 @@ target_link_libraries(my-target INTERFACE opencv_core)
 ```
 
 Namespaced targets like `Qt6::Core` and `Boost::filesystem` are tracked automatically.
+Exact expression mappings take precedence over expression exclusion and contribute
+their requirements without evaluating conditions. See
+[source-built dependencies](#source-built-dependencies) for the install-interface
+pattern and its boundaries.
 
 ### Path Conventions
 
