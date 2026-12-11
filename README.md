@@ -1,5 +1,6 @@
 # cpp-library
 
+[![CI](https://github.com/stlab/cpp-library/actions/workflows/ci.yml/badge.svg)](https://github.com/stlab/cpp-library/actions/workflows/ci.yml)
 [![License][license-badge]][license-link]
 
 Modern CMake template for C++ libraries with comprehensive infrastructure.
@@ -41,6 +42,32 @@ Declare dependencies after `cpp_library_setup()`.
 For custom target setup, see [`cpp_library_set_version()`](#cpp_library_set_version).
 For non-namespaced dependency targets, see [dependency mapping](#non-namespaced-target-error).
 For automatic standalone header checks, see [public-header compilation](#public-header-compilation).
+
+### Coding-agent client review
+
+When a coding assistant reviews or updates a cpp-library client, identify the
+cpp-library release or source revision pinned by the client. Consult that
+revision's README and implementation before recommending changes. Historical
+workarounds or the latest release do not define behavior for an older pinned
+revision.
+
+Use the setup and dependency lifecycle above rather than rebuilding toolkit
+behavior in the client:
+
+- Load CPM and cpp-library, enable dependency tracking before `project()`, select
+  `CXX`, initialize `CTest` at directory scope, and call `cpp_library_setup()`
+  before declaring dependencies.
+- Use existing setup parameters and shared defaults for language standard,
+  compiler extensions, licenses, documentation, testing, and installation.
+- Use normal CPM source consumption. Treat installation as a separate explicit
+  requirement. If the pinned revision documents
+  [source-built dependency mapping](#source-built-dependencies), follow that
+  procedure. Otherwise resolve required dependencies from installed packages;
+  do not combine source-fetched dependencies with installation. Downstream
+  consumers still need the dependency packages available to CMake.
+- Reproduce suspected toolkit gaps before recommending a client workaround.
+  Keep reusable packaging fixes and tests in cpp-library, and do not add or run
+  bespoke installed-package consumption tests in client projects.
 
 ## Quick Start
 
@@ -441,6 +468,11 @@ To update to a newer version:
 
 1. Change the version in your `CPMAddPackage` call: `CPMAddPackage("gh:stlab/cpp-library@X.Y.Z")`
 2. Regenerate template files: `cmake --preset=init && cmake --build --preset=init`
+3. If the project deploys documentation to GitHub Pages, allow the release tags
+   in the `github-pages` environment. Under **Settings** → **Environments** →
+   **github-pages** → **Deployment branches and tags**, choose
+   **Selected branches and tags**, add a rule with **Ref type** set to **Tag**,
+   and use a pattern that matches the release tags, for example `v*`
 
 ### Setting Up GitHub Repository
 
@@ -465,7 +497,11 @@ To enable automatic documentation deployment to GitHub Pages:
 
 1. Go to your repository **Settings** → **Pages**
 2. Under **Source**, select **GitHub Actions**
-3. Publish a release to trigger documentation build
+3. Go to **Settings** → **Environments** → **github-pages**
+4. Under **Deployment branches and tags**, choose **Selected branches and tags**,
+   add a rule with **Ref type** set to **Tag**, and enter a pattern that matches
+   the tags that trigger releases, such as `v*`
+5. Publish a release to trigger the documentation build
 
 Your documentation will be automatically built and deployed to `https://your-org.github.io/your-library/` when you publish a GitHub release.
 

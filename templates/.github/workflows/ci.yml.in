@@ -74,6 +74,9 @@ jobs:
 
   docs:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     if: github.event_name == 'release' && github.event.action == 'published'
     permissions:
       id-token: write
