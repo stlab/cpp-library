@@ -59,8 +59,9 @@ behavior in the client:
 - Use existing setup parameters and shared defaults for language standard,
   compiler extensions, licenses, documentation, testing, and installation.
 - Use normal CPM source consumption. Treat installation as a separate explicit
-  requirement and do not combine source-fetched dependencies with installation
-  unless the required packages are available as installed packages.
+  requirement. For installation against source-built external targets, follow
+  the pinned revision's [source-built dependency mapping](#source-built-dependencies).
+  Downstream consumers still need the dependency packages available to CMake.
 - Reproduce suspected toolkit gaps before recommending a client workaround.
   Keep reusable packaging fixes and tests in cpp-library, and do not add or run
   bespoke installed-package consumption tests in client projects.
@@ -466,9 +467,9 @@ To update to a newer version:
 2. Regenerate template files: `cmake --preset=init && cmake --build --preset=init`
 3. If the project deploys documentation to GitHub Pages, allow the release tags
    in the `github-pages` environment. Under **Settings** → **Environments** →
-   **Deployment branches and tags**, choose **Selected branches and tags**,
-   add a rule with **Ref type** set to **Tag**, and use a pattern that matches
-   the release tags, for example `v*`
+   **github-pages** → **Deployment branches and tags**, choose
+   **Selected branches and tags**, add a rule with **Ref type** set to **Tag**,
+   and use a pattern that matches the release tags, for example `v*`
 
 ### Setting Up GitHub Repository
 
