@@ -59,9 +59,11 @@ behavior in the client:
 - Use existing setup parameters and shared defaults for language standard,
   compiler extensions, licenses, documentation, testing, and installation.
 - Use normal CPM source consumption. Treat installation as a separate explicit
-  requirement. For installation against source-built external targets, follow
-  the pinned revision's [source-built dependency mapping](#source-built-dependencies).
-  Downstream consumers still need the dependency packages available to CMake.
+  requirement. If the pinned revision documents
+  [source-built dependency mapping](#source-built-dependencies), follow that
+  procedure. Otherwise resolve required dependencies from installed packages;
+  do not combine source-fetched dependencies with installation. Downstream
+  consumers still need the dependency packages available to CMake.
 - Reproduce suspected toolkit gaps before recommending a client workaround.
   Keep reusable packaging fixes and tests in cpp-library, and do not add or run
   bespoke installed-package consumption tests in client projects.
