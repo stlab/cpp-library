@@ -1,5 +1,6 @@
 # cpp-library
 
+[![CI](https://github.com/stlab/cpp-library/actions/workflows/ci.yml/badge.svg)](https://github.com/stlab/cpp-library/actions/workflows/ci.yml)
 [![License][license-badge]][license-link]
 
 Modern CMake template for C++ libraries with comprehensive infrastructure.
