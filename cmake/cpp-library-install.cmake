@@ -139,8 +139,9 @@ function(_cpp_library_resolve_dependency LIB NAMESPACE OUTPUT_VAR)
         set(PKG_NAME "${CMAKE_MATCH_1}")
         set(COMPONENT "${CMAKE_MATCH_2}")
         
-        # Determine the package name for lookup
-        if(PKG_NAME STREQUAL NAMESPACE)
+        # CPM package identities do not depend on the consumer's namespace.
+        set(CPM_PACKAGE_NAME "${PKG_NAME}-${COMPONENT}")
+        if(PKG_NAME STREQUAL NAMESPACE OR CPM_PACKAGE_NAME IN_LIST CPM_PACKAGES)
             # Internal cpp-library dependency
             if(PKG_NAME STREQUAL COMPONENT)
                 set(FIND_PACKAGE_NAME "${PKG_NAME}")
