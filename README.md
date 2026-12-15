@@ -57,6 +57,13 @@ behavior in the client:
 - Load CPM and cpp-library, enable dependency tracking before `project()`, select
   `CXX`, initialize `CTest` at directory scope, and call `cpp_library_setup()`
   before declaring dependencies.
+- Do not wrap `include(CTest)` in `if(PROJECT_IS_TOP_LEVEL)` as routine client
+  boilerplate. When reviewing or migrating a client, remove that guard unless
+  it has a concrete, documented project-specific justification. Keep CTest
+  initialization separate from test-target selection: use `BUILD_TESTING` and
+  the toolkit's top-level development logic to control test builds. This guidance
+  does not prohibit other uses of `PROJECT_IS_TOP_LEVEL`, such as installation
+  defaults.
 - Use existing setup parameters and shared defaults for language standard,
   compiler extensions, licenses, documentation, testing, and installation.
 - Use normal CPM source consumption. Treat installation as a separate explicit
@@ -941,7 +948,9 @@ precedence over the legacy variable.
 ### Testing
 
 Tests use [doctest](https://github.com/doctest/doctest) with CTest integration.
-Call `include(CTest)` at directory scope before `cpp_library_setup()`.
+Call `include(CTest)` at directory scope after `project()` and before
+`cpp_library_setup()`, without a routine `PROJECT_IS_TOP_LEVEL` guard.
+See [coding-agent client review](#coding-agent-client-review) for exceptions.
 Development tests are enabled for top-level projects with `BUILD_TESTING=ON`.
 Filenames containing `_fail` register compile-fail tests.
 
