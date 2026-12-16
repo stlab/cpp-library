@@ -73,6 +73,7 @@ endfunction()
 # Note: Some modules (CTest, cpp-library-install) require project() to be called first
 # because they need language/architecture information. These are included in
 # cpp_library_setup() which is called after project().
+include("${CPP_LIBRARY_ROOT}/cmake/cpp-library-compiler-policy.cmake")
 include("${CPP_LIBRARY_ROOT}/cmake/cpp-library-setup.cmake")
 include("${CPP_LIBRARY_ROOT}/cmake/cpp-library-testing.cmake")
 include("${CPP_LIBRARY_ROOT}/cmake/cpp-library-docs.cmake")
@@ -150,6 +151,7 @@ function(_cpp_library_setup_executables)
                     )
                 endif()
             endif()
+            _cpp_library_apply_development_policy("${executable_base}" "${ARG_NAME}")
             if(NOT DEFINED CMAKE_CXX_EXTENSIONS)
                 set_target_properties(${executable_base} PROPERTIES CXX_EXTENSIONS OFF)
             endif()
@@ -233,18 +235,6 @@ function(cpp_library_setup)
         message(FATAL_ERROR "cpp_library_setup: PROJECT_NAME must be defined. Call project() before cpp_library_setup()")
     endif()
     set(ARG_NAME "${PROJECT_NAME}")
-
-    # Workaround for known clang-tidy issue on MSVC: clang-tidy doesn't properly recognize
-    # the /EHsc exception handling flag from compile_commands.json (CMake issue #22979)
-    # Automatically add --extra-arg=/EHsc when using clang-tidy with MSVC
-    if(MSVC AND CMAKE_CXX_CLANG_TIDY)
-        string(FIND "${CMAKE_CXX_CLANG_TIDY}" "/EHsc" EHSC_FOUND)
-        if(EHSC_FOUND EQUAL -1)
-            set(CMAKE_CXX_CLANG_TIDY "${CMAKE_CXX_CLANG_TIDY};--extra-arg=/EHsc"
-                CACHE STRING "clang-tidy command" FORCE)
-            message(STATUS "cpp-library: Added /EHsc to clang-tidy for MSVC compatibility")
-        endif()
-    endif()
 
     # IMPORTANT: For SOURCES, TESTS, or EXAMPLES, include(CTest) MUST be called
     # at directory scope before cpp_library_setup(). This enables the testing infrastructure
@@ -349,6 +339,10 @@ function(cpp_library_setup)
         set_property(TARGET "${ARG_NAME}" PROPERTY VERIFY_INTERFACE_HEADER_SETS ON)
         add_custom_target("${ARG_NAME}_check_headers" ALL)
         add_dependencies("${ARG_NAME}_check_headers" "${ARG_NAME}_verify_interface_header_sets")
+        get_property(clang_tidy TARGET "${ARG_NAME}" PROPERTY _CPP_LIBRARY_CXX_CLANG_TIDY)
+        if(clang_tidy)
+            _cpp_library_setup_header_lint("${ARG_NAME}")
+        endif()
     endif()
 
     _cpp_library_setup_package_test("${PACKAGE_NAME}")

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: BSL-1.0
+set(record "${LINT_TAG}")
+set(should_fail OFF)
+math(EXPR last "${CMAKE_ARGC} - 1")
+foreach(index RANGE 0 "${last}")
+    set(argument "${CMAKE_ARGV${index}}")
+    string(REPLACE "\\" "/" argument "${argument}")
+    string(APPEND record "|${argument}")
+    if(LINT_FAIL_REGEX AND NOT argument MATCHES "^-" AND
+            argument MATCHES "${LINT_FAIL_REGEX}")
+        set(should_fail ON)
+    endif()
+endforeach()
+file(LOCK "${LINT_LOG}.lock" GUARD PROCESS TIMEOUT 30)
+file(APPEND "${LINT_LOG}" "${record}\n")
+if(should_fail)
+    message(FATAL_ERROR "Intentional fixture lint failure: ${LINT_FAIL_REGEX}")
+endif()
