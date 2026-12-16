@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: BSL-1.0
+cmake_minimum_required(VERSION 3.24)
+project(policy LANGUAGES C CXX)
+include(CTest)
+include("${TOOLKIT_SOURCE}/cpp-library.cmake")
+set(CPP_LIBRARY_VERSION_policy 1.0.0)
+set(FIXTURE_INSTALL OFF CACHE BOOL "" FORCE)
+set(BUILD_DOCS OFF CACHE BOOL "" FORCE)
+
+if(FIXTURE_EXPECT_PRESET)
+    if(NOT CPP_LIBRARY_CXX_CLANG_TIDY STREQUAL "clang-tidy" OR
+            DEFINED CMAKE_CXX_CLANG_TIDY)
+        message(FATAL_ERROR "The generated lint preset must select only toolkit-owned targets")
+    endif()
+endif()
+set(ambient_lint "${CMAKE_CXX_CLANG_TIDY}")
+if(FIXTURE_LINT_TEST)
+    set(explicit_command "${CMAKE_COMMAND};-DLINT_LOG=${FIXTURE_LINT_LOG};-DLINT_TAG=explicit;-P;${CMAKE_CURRENT_SOURCE_DIR}/lint_command.cmake;--fixture-explicit")
+    add_library(unrelated OBJECT unrelated.cpp)
+    add_library(explicit_parent OBJECT unrelated.cpp)
+    set_property(TARGET explicit_parent PROPERTY CXX_CLANG_TIDY "${explicit_command}")
+endif()
+
+set(sources)
+if(NOT FIXTURE_HEADER_ONLY)
+    set(sources SOURCES implementation.cpp library.c)
+endif()
+set(development_args)
+if(FIXTURE_SKIP_ALL_HEADERS)
+    set_source_files_properties(include/fixture/policy.hpp PROPERTIES SKIP_LINTING ON)
+endif()
+if(BUILD_TESTING)
+    include("${TOOLKIT_SOURCE}/tests/setup/fixtures/mock_doctest.cmake")
+endif()
+if(FIXTURE_DEVELOPMENT)
+    set(development_args TESTS public_test.cpp warning_fail.cpp
+        EXAMPLES development_example.cpp)
+endif()
+cpp_library_setup(
+    DESCRIPTION "Compiler policy fixture"
+    NAMESPACE fixture
+    HEADERS policy.hpp
+    REQUIRES_CPP_VERSION "${CMAKE_CXX_STANDARD}"
+    ${sources}
+    ${development_args}
+)
+if(NOT FIXTURE_HEADER_ONLY)
+    set_property(TARGET policy PROPERTY WINDOWS_EXPORT_ALL_SYMBOLS ON)
+    if(FIXTURE_TIDY_FAILURE)
+        target_compile_definitions(policy PRIVATE FIXTURE_TIDY_FAILURE)
+    endif()
+endif()
+
+get_target_property(requirements policy INTERFACE_COMPILE_OPTIONS)
+if(NOT "${requirements}" MATCHES "/Zc:__cplusplus")
+    message(FATAL_ERROR "MSVC language-version usage requirement is missing: ${requirements}")
+endif()
+
+add_executable(consumer consumer.cpp consumer.c)
+target_link_libraries(consumer PRIVATE fixture::policy)
+
+if(FIXTURE_DEVELOPMENT)
+    if(FIXTURE_WARNING_TARGET STREQUAL "policy_in_source_tests")
+        target_compile_definitions(policy PRIVATE
+            "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,policy_in_source_tests>:FIXTURE_WARNING>")
+    elseif(FIXTURE_WARNING_TARGET)
+        target_compile_definitions("${FIXTURE_WARNING_TARGET}" PRIVATE FIXTURE_WARNING)
+    endif()
+endif()
+
+if(FIXTURE_LINT_TEST)
+    include(FetchContent)
+    FetchContent_Declare(policy_dependency SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dependency")
+    FetchContent_MakeAvailable(policy_dependency)
+    foreach(target unrelated dependency)
+        get_property(command TARGET "${target}" PROPERTY CXX_CLANG_TIDY)
+        if(NOT "${command}" STREQUAL "${ambient_lint}")
+            message(FATAL_ERROR "${target} lint setting changed: ${command}")
+        endif()
+    endforeach()
+    foreach(target explicit_parent explicit_dependency)
+        get_property(command TARGET "${target}" PROPERTY CXX_CLANG_TIDY)
+        if(NOT "${command}" STREQUAL "${explicit_command}")
+            message(FATAL_ERROR "${target} explicit lint setting changed: ${command}")
+        endif()
+    endforeach()
+    if(NOT "${CMAKE_CXX_CLANG_TIDY}" STREQUAL ambient_lint)
+        message(FATAL_ERROR "Ambient CMake lint settings changed")
+    endif()
+    if(FIXTURE_HEADER_ONLY)
+        set(visibility INTERFACE)
+    else()
+        set(visibility PUBLIC)
+    endif()
+    target_link_libraries(policy ${visibility} dependency::dependency)
+    target_compile_definitions(policy ${visibility} FIXTURE_PUBLIC_REQUIREMENT)
+    set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated/late.hpp")
+    add_custom_command(OUTPUT "${generated}"
+        COMMAND "${CMAKE_COMMAND}" "-DOUTPUT=${generated}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/write_header.cmake")
+    add_custom_target(generate_late_header DEPENDS "${generated}")
+    add_dependencies(policy generate_late_header)
+    target_sources(policy ${visibility}
+        FILE_SET HEADERS TYPE HEADERS
+        BASE_DIRS "${CMAKE_CURRENT_BINARY_DIR}/generated" FILES "${generated}")
+    target_sources(policy ${visibility}
+        FILE_SET conditional TYPE HEADERS
+        BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/include"
+        FILES "$<$<CONFIG:Never>:${CMAKE_CURRENT_SOURCE_DIR}/include/fixture/excluded.hpp>")
+    set(c_header "${CMAKE_CURRENT_SOURCE_DIR}/include/fixture/c_language.hpp")
+    set_source_files_properties("${c_header}" PROPERTIES LANGUAGE C)
+    target_sources(policy ${visibility}
+        FILE_SET c_language TYPE HEADERS
+        BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/include"
+        FILES "$<$<CONFIG:Debug>:${c_header}>")
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.27)
+        set(skipped "${CMAKE_CURRENT_SOURCE_DIR}/include/fixture/skipped.hpp")
+        set_source_files_properties("${skipped}" PROPERTIES SKIP_LINTING ON)
+        target_sources(policy ${visibility}
+            FILE_SET skipped TYPE HEADERS
+            BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/include" FILES "${skipped}")
+        set(conditional_skipped "${CMAKE_CURRENT_SOURCE_DIR}/include/fixture/conditional_skipped.hpp")
+        set_source_files_properties("${conditional_skipped}" PROPERTIES SKIP_LINTING ON)
+        target_sources(policy ${visibility}
+            FILE_SET conditional_skipped TYPE HEADERS
+            BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/include"
+            FILES "$<$<CONFIG:Debug>:${conditional_skipped}>")
+    endif()
+endif()

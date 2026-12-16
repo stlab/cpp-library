@@ -957,6 +957,63 @@ Place private headers in `src/private/` and include them as
 `#include "private/header.hpp"`. This path isn't added to the production
 library's public interface or to the independent public-header checks.
 
+#### Development compiler policies
+
+Generated tests, examples, and in-source runners treat C++ warnings as errors.
+The options depend on the compiler and its frontend, not the operating system:
+
+| Compiler/frontend | Private C++ options |
+|---|---|
+| MSVC | `/W4 /WX` |
+| Clang with the MSVC frontend (clang-cl) | `/W4 /WX -Wpedantic` |
+| GCC, Clang, or AppleClang with the GNU frontend | `-Wall -Wextra -Wpedantic -Werror` |
+
+These warning options don't propagate to production libraries, linked consumers,
+or fetched dependencies. Use unnamed parameters or `[[maybe_unused]]` for
+intentionally unused entities, and guard compiler-specific pragmas.
+
+Library targets propagate `/Zc:__cplusplus` for C++ compilation with MSVC:
+`PUBLIC` for compiled libraries and `INTERFACE` for header-only libraries.
+This makes `__cplusplus` reflect the selected language standard. The option
+doesn't apply to C or clang-cl.
+
+#### Target-scoped clang-tidy
+
+The generated `clang-tidy` preset sets `CPP_LIBRARY_CXX_CLANG_TIDY`, a CMake
+command list. It analyzes the top-level library's sources, generated tests,
+examples, in-source runners, and independent public-header checks. It doesn't
+select fetched libraries or unrelated targets for analysis, and it preserves
+their explicit lint settings. A lint failure fails the build.
+
+Public-header analysis requires a single-configuration Ninja or Makefile
+generator; the supplied preset uses Ninja. It reuses CMake's native verification
+sources, including conditional headers and their `LANGUAGE` and `SKIP_LINTING`
+settings.
+
+Header linting exports compilation metadata for generation-time verification
+targets, even when `CMAKE_EXPORT_COMPILE_COMMANDS` is off. It leaves that cache
+entry and existing targets' export settings unchanged.
+
+To customize the command and its arguments, configure and build with:
+
+```bash
+cmake --preset clang-tidy \
+  "-DCPP_LIBRARY_CXX_CLANG_TIDY=clang-tidy;--warnings-as-errors=*"
+cmake --build --preset clang-tidy
+```
+
+For an existing custom lint preset, replace `CMAKE_CXX_CLANG_TIDY` with
+`CPP_LIBRARY_CXX_CLANG_TIDY`. To regenerate supplied templates, use
+`cmake --preset init`; this overwrites generated templates. If you reuse a lint
+build directory, remove its old ambient cache entry explicitly:
+
+```bash
+cmake --preset clang-tidy -U CMAKE_CXX_CLANG_TIDY
+```
+
+An explicitly configured `CMAKE_CXX_CLANG_TIDY` retains CMake's global target
+initialization behavior, including analysis of dependencies.
+
 #### In-source tests
 
 Put tests for unnamed-namespace components in the same `.cpp` file as the
@@ -1145,7 +1202,12 @@ provider must be active for `find_package()` tracking.
 
 **Problem**: Clang-tidy reports "exceptions are disabled" when analyzing code on Windows with MSVC
 
-**Solution**: This is a known clang-tidy issue ([CMake #22979](https://gitlab.kitware.com/cmake/cmake/-/issues/22979)) where clang-tidy doesn't properly recognize MSVC's `/EHsc` exception handling flag. cpp-library automatically detects this scenario and adds `--extra-arg=/EHsc` to `CMAKE_CXX_CLANG_TIDY` when both MSVC and clang-tidy are enabled. This workaround is applied transparently and only on MSVC platforms.
+**Solution**: In MSVC driver mode, clang-tidy can ignore `/EHsc` in compiler
+arguments ([CMake #20512](https://gitlab.kitware.com/cmake/cmake/-/issues/20512)).
+When `CPP_LIBRARY_CXX_CLANG_TIDY` selects analysis with an MSVC-compatible
+frontend, cpp-library adds `--extra-arg=/EHsc` to its owned targets' lint command
+unless the command already contains `/EHsc`. It doesn't modify the configured
+command or ambient CMake settings.
 
 ## clangd and VSCode
 

@@ -84,6 +84,7 @@ function(_cpp_library_finish_in_source_tests source destination)
     _cpp_library_finish_test_target("${source}" "${destination}")
     _cpp_library_setup_testing_config(TARGET "${destination}" ENABLED 1)
     target_link_libraries("${destination}" PRIVATE doctest::doctest)
+    _cpp_library_apply_development_policy("${destination}" "${source}")
 endfunction()
 
 # Creates a separate in-source runner for compiled libraries.

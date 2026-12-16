@@ -108,6 +108,7 @@ function(_cpp_library_setup_core)
             $<INSTALL_INTERFACE:include>
         )
         target_compile_features(${ARG_NAME} PUBLIC cxx_std_${ARG_REQUIRES_CPP_VERSION})
+        _cpp_library_apply_library_policy("${ARG_NAME}" PUBLIC)
         if(ARG_HEADERS)
             target_sources(${ARG_NAME} PUBLIC
                 FILE_SET headers
@@ -125,6 +126,7 @@ function(_cpp_library_setup_core)
             $<INSTALL_INTERFACE:include>
         )
         target_compile_features(${ARG_NAME} INTERFACE cxx_std_${ARG_REQUIRES_CPP_VERSION})
+        _cpp_library_apply_library_policy("${ARG_NAME}" INTERFACE)
         if(ARG_HEADERS)
             target_sources(${ARG_NAME} INTERFACE
                 FILE_SET headers
