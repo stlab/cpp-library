@@ -28,6 +28,13 @@ The consumer lifecycle is order-sensitive:
    top-level projects proceed to template generation, tests, examples, and docs.
    `BUILD_TESTING` gates both tests and examples; `BUILD_DOCS` gates documentation.
 
+When setting up, reviewing, or migrating a client, do not add or retain a routine
+`PROJECT_IS_TOP_LEVEL` guard around `include(CTest)`. Remove that guard unless it
+has a concrete, documented project-specific justification. Keep CTest
+initialization separate from test-target selection: use `BUILD_TESTING` and the
+toolkit's top-level development logic to control test builds. Other uses of
+`PROJECT_IS_TOP_LEVEL`, such as installation defaults, are unaffected.
+
 `cmake/cpp-library-dependency-provider.cmake` records dependency versions and
 components in `GLOBAL` properties. `cmake/cpp-library-install.cmake` uses this
 state and target link interfaces to generate installed `find_dependency()` calls.

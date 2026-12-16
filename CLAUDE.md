@@ -55,7 +55,14 @@ or pin to a specific commit: `CPMAddPackage("gh:stlab/cpp-library#<commit-sha>")
 ### Key control flow
 
 1. Consumer calls `cpp_library_enable_dependency_tracking()` before `project()`.
-2. Consumer calls `project(name)`, then `include(CTest)` if using TESTS/EXAMPLES, then `cpp_library_setup(NAMESPACE ... HEADERS ... [SOURCES ...] [TESTS ...] [EXAMPLES ...])`.
+2. Consumer calls `project(name)`, then `include(CTest)` at directory scope, then
+   `cpp_library_setup(NAMESPACE ... HEADERS ... [SOURCES ...] [TESTS ...] [EXAMPLES ...])`.
+   Do not add a routine `PROJECT_IS_TOP_LEVEL` guard around `include(CTest)`.
+   When reviewing or migrating a client, remove that guard unless it has a concrete,
+   documented project-specific justification. Keep initialization separate from
+   test-target selection: use `BUILD_TESTING` and the toolkit's top-level development
+   logic to control test builds. Other uses of `PROJECT_IS_TOP_LEVEL`, such as
+   installation defaults, are unaffected.
 3. `cpp_library_setup()`:
    - Derives `PACKAGE_NAME` (namespace-prefixed, e.g. `stlab-enum-ops`) and `CLEAN_NAME` (namespace stripped from `PROJECT_NAME`).
    - Sets project version from git tags (`_cpp_library_get_git_version`, overridable via `CPP_LIBRARY_VERSION_<PROJECT_NAME>` for the exact CMake project name). Legacy `CPP_LIBRARY_VERSION` applies only to the top-level project.
