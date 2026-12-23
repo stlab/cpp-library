@@ -53,6 +53,22 @@ function(_cpp_library_apply_development_policy target owner)
     endif()
 endfunction()
 
+# Applies the owner's development policy privately to a compiled target.
+# See the cpp_library_apply_development_policy example in README.md.
+function(cpp_library_apply_development_policy)
+    cmake_parse_arguments(ARG "" "TARGET;OWNER" "" ${ARGN})
+    if(ARG_UNPARSED_ARGUMENTS OR ARG_KEYWORDS_MISSING_VALUES OR
+            NOT ARG_TARGET OR NOT ARG_OWNER)
+        message(FATAL_ERROR
+            "cpp_library_apply_development_policy requires TARGET <target> OWNER <owner>")
+    endif()
+    if(NOT TARGET "${ARG_TARGET}" OR NOT TARGET "${ARG_OWNER}")
+        message(FATAL_ERROR
+            "cpp_library_apply_development_policy: TARGET and OWNER must be existing targets")
+    endif()
+    _cpp_library_apply_development_policy("${ARG_TARGET}" "${ARG_OWNER}")
+endfunction()
+
 function(_cpp_library_setup_header_lint owner)
     if(CMAKE_CONFIGURATION_TYPES)
         message(FATAL_ERROR
