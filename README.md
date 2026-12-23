@@ -703,6 +703,14 @@ future toolkit-template changes. Prefer the shared template with only the
 project-specific deltas above. Documentation is configured only for top-level
 projects with `BUILD_DOCS` enabled.
 
+The shared template renders formulas with MathJax 3 loaded from jsDelivr.
+Building the documentation does not download MathJax, but readers need access
+to the CDN to render formulas. For offline use, host a MathJax 3 distribution
+alongside the HTML and set `MATHJAX_RELPATH` through `DOCS_OPTIONS` to its
+location relative to the HTML output directory. You can instead set
+`USE_MATHJAX = NO`; Doxygen then needs a LaTeX toolchain to generate formula
+images.
+
 The shared template uses the stlab-derived `templates/DoxygenLayout.xml` for
 tutorial-first navigation: **Tutorials** contains the main page and authored
 guides, grouped APIs appear under **Reference**, and namespace, class, file,

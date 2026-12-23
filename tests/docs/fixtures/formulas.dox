@@ -1,0 +1,9 @@
+/** \page formulas Formula fixture
+ *
+ * Inline formula: \f$e^{i\pi}+1=0\f$.
+ *
+ * Display formula:
+ * \f[
+ * \int_a^b f(x)\,dx
+ * \f]
+ */

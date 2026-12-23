@@ -15,7 +15,9 @@ function(CPMAddPackage)
 endfunction()
 
 set(docs_args)
-if(CASE STREQUAL "tutorials")
+if(CASE STREQUAL "default")
+    list(APPEND docs_args DOCS_INPUTS "formulas.dox")
+elseif(CASE STREQUAL "tutorials")
     list(APPEND docs_args DOCS_INPUTS "tutorials")
 elseif(CASE STREQUAL "no-groups")
     file(WRITE "${CMAKE_CURRENT_SOURCE_DIR}/include/fixture/api.hpp"
@@ -26,6 +28,8 @@ elseif(CASE STREQUAL "path-overrides")
     list(APPEND docs_args DOCS_OPTIONS
         "FULL_PATH_NAMES = YES"
         "STRIP_FROM_PATH = \"${CMAKE_CURRENT_SOURCE_DIR}\"")
+elseif(CASE STREQUAL "mathjax-disabled")
+    list(APPEND docs_args DOCS_OPTIONS "USE_MATHJAX = NO")
 endif()
 if(CASE STREQUAL "layout-brief")
     list(APPEND docs_args DOCS_OPTIONS "REPEAT_BRIEF = NO")

@@ -5,7 +5,7 @@ get_filename_component(toolkit_source "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE
 string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef test_id)
 set(test_root "${toolkit_source}/build/docs-${test_id}")
 
-foreach(case default tutorials no-groups extended custom path-overrides layout-brief layout-override layout-review layout-review-all
+foreach(case default mathjax-disabled tutorials no-groups extended custom path-overrides layout-brief layout-override layout-review layout-review-all
     invalid-layout missing-input malformed-option
     malformed-terminal-continuation-option malformed-continuation-option multiline-option
     missing-input-value missing-option-value)
@@ -58,7 +58,23 @@ foreach(case default tutorials no-groups extended custom path-overrides layout-b
             endif()
         endif()
         file(READ "${binary}/html/index.html" index)
+        if(case STREQUAL "default")
+            file(READ "${binary}/html/formulas.html" formula_page)
+            if(NOT formula_page MATCHES "https://cdn\\.jsdelivr\\.net/npm/mathjax@3/es5/tex-svg\\.js")
+                message(FATAL_ERROR "Generated HTML did not load MathJax 3 SVG from the CDN")
+            endif()
+            string(FIND "${formula_page}" [=[\(e^{i\pi}+1=0\)]=] inline_formula)
+            string(FIND "${formula_page}" [=[\[\int_a^b f(x)\,dx]=] display_formula)
+            if(inline_formula LESS 0 OR display_formula LESS 0)
+                message(FATAL_ERROR "Generated HTML lost inline or display formula markup")
+            endif()
+        elseif(case STREQUAL "mathjax-disabled")
+            if(index MATCHES "MathJax-script" OR index MATCHES "cdn\\.jsdelivr\\.net/npm/mathjax")
+                message(FATAL_ERROR "DOCS_OPTIONS did not disable MathJax")
+            endif()
+        endif()
         if(case STREQUAL "default" OR case STREQUAL "tutorials" OR case STREQUAL "no-groups"
+            OR case STREQUAL "mathjax-disabled"
             OR case STREQUAL "path-overrides"
             OR case MATCHES "^layout-")
             string(FIND "${index}" "Documentation fixture" brief)
