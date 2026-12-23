@@ -23,6 +23,33 @@ function(_cpp_library_setup_testing_config)
     target_include_directories("${ARG_TARGET}" BEFORE PRIVATE "${directory}")
 endfunction()
 
+# Creates one compiled doctest implementation/main target for a library owner.
+function(_cpp_library_setup_shared_doctest_main owner)
+    set(main_target "${owner}_doctest_main")
+    if(NOT TARGET "${main_target}")
+        set(main "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}.cpp")
+        file(CONFIGURE OUTPUT "${main}" CONTENT
+            "#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN\n#include <doctest/doctest.h>\n")
+        add_library("${main_target}" STATIC "${main}")
+        target_link_libraries("${main_target}" PUBLIC doctest::doctest)
+        _cpp_library_apply_development_policy("${main_target}" "${owner}")
+    endif()
+    set(CPP_LIBRARY_SHARED_TEST_MAIN "${main_target}" PARENT_SCOPE)
+endfunction()
+
+# Returns OFF when a test source supplies its own doctest implementation or main.
+function(_cpp_library_test_uses_shared_doctest_main source output)
+    set(eligible ON)
+    if(EXISTS "${source}")
+        file(READ "${source}" contents)
+        if(contents MATCHES "DOCTEST_CONFIG_IMPLEMENT(_WITH_MAIN)?"
+                OR contents MATCHES "[^A-Za-z0-9_]main[ \t]*\\(")
+            set(eligible OFF)
+        endif()
+    endif()
+    set(${output} "${eligible}" PARENT_SCOPE)
+endfunction()
+
 # Copies finalized build requirements without linking the production implementation.
 function(_cpp_library_finish_test_target source destination)
     get_target_property(sources "${source}" SOURCES)
@@ -81,25 +108,43 @@ endfunction()
 
 # Configures the separate runner after all implementation requirements are known.
 function(_cpp_library_finish_in_source_tests source destination)
+    cmake_parse_arguments(ARG "" "SHARED_TEST_MAIN" "" ${ARGN})
     _cpp_library_finish_test_target("${source}" "${destination}")
     _cpp_library_setup_testing_config(TARGET "${destination}" ENABLED 1)
-    target_link_libraries("${destination}" PRIVATE doctest::doctest)
+    if(ARG_SHARED_TEST_MAIN)
+        target_link_libraries("${destination}" PRIVATE "${ARG_SHARED_TEST_MAIN}")
+    else()
+        target_link_libraries("${destination}" PRIVATE doctest::doctest)
+    endif()
     _cpp_library_apply_development_policy("${destination}" "${source}")
 endfunction()
 
 # Creates a separate in-source runner for compiled libraries.
 function(_cpp_library_setup_test_support)
-    cmake_parse_arguments(ARG "" "TARGET" "" ${ARGN})
+    cmake_parse_arguments(ARG "" "TARGET;SHARED_TEST_MAIN" "" ${ARGN})
     get_target_property(type "${ARG_TARGET}" TYPE)
     if(NOT type STREQUAL "INTERFACE_LIBRARY")
         set(runner "${ARG_TARGET}_in_source_tests")
         set(main "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${runner}.cpp")
-        file(CONFIGURE OUTPUT "${main}" CONTENT
-            "#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN\n#include <doctest/doctest.h>\n")
+        if(ARG_SHARED_TEST_MAIN)
+            _cpp_library_setup_shared_doctest_main("${ARG_TARGET}")
+            set(shared_main "${CPP_LIBRARY_SHARED_TEST_MAIN}")
+            file(CONFIGURE OUTPUT "${main}" CONTENT "// Shared doctest runtime supplies main.\n")
+        else()
+            set(shared_main "")
+            file(CONFIGURE OUTPUT "${main}" CONTENT
+                "#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN\n#include <doctest/doctest.h>\n")
+        endif()
         add_executable("${runner}" "${main}")
-        cmake_language(EVAL CODE
-            "cmake_language(DEFER CALL _cpp_library_finish_in_source_tests
-                [[${ARG_TARGET}]] [[${runner}]])")
+        if(ARG_SHARED_TEST_MAIN)
+            cmake_language(EVAL CODE
+                "cmake_language(DEFER CALL _cpp_library_finish_in_source_tests
+                    [[${ARG_TARGET}]] [[${runner}]] SHARED_TEST_MAIN [[${shared_main}]])")
+        else()
+            cmake_language(EVAL CODE
+                "cmake_language(DEFER CALL _cpp_library_finish_in_source_tests
+                    [[${ARG_TARGET}]] [[${runner}]])")
+        endif()
         cpp_library_copy_runtime_dlls("${runner}")
         add_test(NAME "${runner}" COMMAND "${runner}")
         _cpp_library_set_test_timeout("${ARG_TARGET}" "${runner}")
@@ -130,6 +175,7 @@ function(_cpp_library_setup_testing)
     set(oneValueArgs
         NAME
         NAMESPACE
+        SHARED_TEST_MAIN
     )
     set(multiValueArgs
         TESTS
@@ -143,6 +189,7 @@ function(_cpp_library_setup_testing)
         NAMESPACE "${ARG_NAMESPACE}" 
         TYPE "tests"
         EXECUTABLES "${ARG_TESTS}"
+        SHARED_TEST_MAIN "${ARG_SHARED_TEST_MAIN}"
     )
     
 endfunction()

@@ -89,6 +89,7 @@ function(_cpp_library_setup_executables)
         NAME
         NAMESPACE
         TYPE
+        SHARED_TEST_MAIN
     )
     set(multiValueArgs
         EXECUTABLES
@@ -110,6 +111,11 @@ function(_cpp_library_setup_executables)
         set(source_dir "tests")
     else()
         message(FATAL_ERROR "_cpp_library_setup_executables: TYPE must be 'examples' or 'tests'")
+    endif()
+    set(shared_test_main "")
+    if(ARG_TYPE STREQUAL "tests" AND ARG_SHARED_TEST_MAIN)
+        _cpp_library_setup_shared_doctest_main("${ARG_NAME}")
+        set(shared_test_main "${CPP_LIBRARY_SHARED_TEST_MAIN}")
     endif()
 
     # Add executables
@@ -135,7 +141,17 @@ function(_cpp_library_setup_executables)
             else()
                 # Regular executable - build and link normally
                 add_executable(${executable_base} "${source_dir}/${executable}")
-                target_link_libraries(${executable_base} PRIVATE ${library_target} doctest::doctest)
+                set(shared_main_for_test "")
+                if(shared_test_main)
+                    _cpp_library_test_uses_shared_doctest_main(
+                        "${CMAKE_CURRENT_SOURCE_DIR}/${source_dir}/${executable}"
+                        shared_main_for_test)
+                endif()
+                if(shared_main_for_test)
+                    target_link_libraries(${executable_base} PRIVATE ${library_target} "${shared_test_main}")
+                else()
+                    target_link_libraries(${executable_base} PRIVATE ${library_target} doctest::doctest)
+                endif()
 
                 cpp_library_copy_runtime_dlls(${executable_base})
 
@@ -179,6 +195,7 @@ function(cpp_library_setup)
         ENABLE_THREADS # Portable thread requirements (default: ON)
         TEST_TIMEOUT # Generated-test timeout in seconds (default: 120)
         INSTALL_OPTION # Custom installation option name
+        SHARED_TEST_MAIN # Opt-in shared doctest implementation/main target (default: OFF)
     )
     set(multiValueArgs
         HEADERS # List of header filenames (e.g., "your_header.hpp")
@@ -196,11 +213,17 @@ function(cpp_library_setup)
     if("INSTALL_OPTION" IN_LIST ARG_KEYWORDS_MISSING_VALUES)
         message(FATAL_ERROR "cpp_library_setup: INSTALL_OPTION requires a value")
     endif()
-    foreach(keyword DOCS_INPUTS DOCS_OPTIONS LICENSE_FILES ENABLE_THREADS TEST_TIMEOUT)
+    foreach(keyword DOCS_INPUTS DOCS_OPTIONS LICENSE_FILES ENABLE_THREADS TEST_TIMEOUT SHARED_TEST_MAIN)
         if(keyword IN_LIST ARG_KEYWORDS_MISSING_VALUES)
             message(FATAL_ERROR "cpp_library_setup: ${keyword} requires a value")
         endif()
     endforeach()
+    if(DEFINED ARG_SHARED_TEST_MAIN AND NOT ARG_SHARED_TEST_MAIN MATCHES "^(ON|OFF|YES|NO|TRUE|FALSE|1|0)$")
+        message(FATAL_ERROR "cpp_library_setup: SHARED_TEST_MAIN must be ON or OFF")
+    endif()
+    if(NOT DEFINED ARG_SHARED_TEST_MAIN)
+        set(ARG_SHARED_TEST_MAIN OFF)
+    endif()
     if(NOT DEFINED ARG_ENABLE_THREADS)
         set(ARG_ENABLE_THREADS ON)
     endif()
@@ -365,7 +388,7 @@ function(cpp_library_setup)
     endif()
 
     if(BUILD_TESTING AND ARG_SOURCES)
-        _cpp_library_setup_test_support(TARGET "${ARG_NAME}")
+        _cpp_library_setup_test_support(TARGET "${ARG_NAME}" SHARED_TEST_MAIN "${ARG_SHARED_TEST_MAIN}")
     endif()
 
     # Setup testing (if tests are specified)
@@ -376,6 +399,7 @@ function(cpp_library_setup)
             NAMESPACE "${ARG_NAMESPACE}"
             TYPE "tests"
             EXECUTABLES "${ARG_TESTS}"
+            SHARED_TEST_MAIN "${ARG_SHARED_TEST_MAIN}"
         )
     endif()
 

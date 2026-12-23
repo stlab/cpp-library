@@ -32,6 +32,7 @@ foreach(shared OFF ON)
     run("${CMAKE_COMMAND}" -S "${build}/source" -B "${build}/build" -G Ninja
         "-DTOOLKIT_SOURCE=${toolkit_source}" "-DBUILD_SHARED_LIBS=${shared}"
         "-DFILE_SET_GENERATION=${shared}"
+        "-DSHARED_TEST_MAIN=ON"
         "-DFETCHCONTENT_BASE_DIR=${test_root}/dependencies")
     run("${CMAKE_COMMAND}" --build "${build}/build" --target existing sample_in_source_tests)
     run("${CMAKE_COMMAND}" --build "${build}/build")
