@@ -5,6 +5,11 @@ GitHub Actions workflow. Generated cpp-library CI tests source builds, not
 installation. You do not need installation-specific dependency declarations
 in your library's `CMakeLists.txt`.
 
+This example is for maintainers who choose their own installation workflow.
+Coding agents must not add or run client-specific installation or consumption
+tests, temporary-prefix round trips, dependency-install scripts, or
+package-manager-specific setup. cpp-library's own test policy is unchanged.
+
 ## Before you begin
 
 Declare dependencies after `cpp_library_setup()`. Generate your consumer

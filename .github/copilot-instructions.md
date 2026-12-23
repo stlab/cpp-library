@@ -35,6 +35,25 @@ initialization separate from test-target selection: use `BUILD_TESTING` and the
 toolkit's top-level development logic to control test builds. Other uses of
 `PROJECT_IS_TOP_LEVEL`, such as installation defaults, are unaffected.
 
+When setting up or migrating a client, use `CPMAddPackage()` and ordinary
+`target_link_libraries()` calls for source builds. Let cpp-library generate
+`find_dependency()` calls for supported target and package identities; use
+explicit mappings only when automatic identification or tracking cannot provide
+the correct package requirement.
+
+Installation remains supported, but requires dependencies to be installed
+separately before configuring the client and resolved as installed packages.
+The client owns their installation methodology and package-manager choice.
+Missing packages are prerequisite failures, not a reason to enable dependency
+installation, bundle dependency targets in the client's export, or add deferred
+install-interface expressions or manual mappings to bypass export requirements.
+Never install or bundle CPM-fetched dependency sources as part of the client.
+
+Validate clients with supported source builds and tests. Do not add or run
+client-specific installation or consumption tests, temporary-prefix round trips,
+dependency-install scripts, or package-manager-specific setup. This restriction
+does not change cpp-library's own existing test policy.
+
 `cmake/cpp-library-dependency-provider.cmake` records dependency versions and
 components in `GLOBAL` properties. `cmake/cpp-library-install.cmake` uses this
 state and target link interfaces to generate installed `find_dependency()` calls.

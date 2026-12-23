@@ -40,6 +40,26 @@ CPMAddPackage(
 
 or pin to a specific commit: `CPMAddPackage("gh:stlab/cpp-library#<commit-sha>")`.
 
+## Client setup and migration
+
+Use `CPMAddPackage()` and ordinary `target_link_libraries()` calls for source
+builds. Let cpp-library generate `find_dependency()` calls for supported target
+and package identities; use explicit mappings only when automatic identification
+or tracking cannot provide the correct package requirement.
+
+Installation remains supported, but requires dependencies to be installed
+separately before configuring the client and resolved as installed packages.
+The client owns their installation methodology and package-manager choice.
+Missing packages are prerequisite failures, not a reason to enable dependency
+installation, bundle dependency targets in the client's export, or add deferred
+install-interface expressions or manual mappings to bypass export requirements.
+Never install or bundle CPM-fetched dependency sources as part of the client.
+
+Validate clients with supported source builds and tests. Do not add or run
+client-specific installation or consumption tests, temporary-prefix round trips,
+dependency-install scripts, or package-manager-specific setup. This restriction
+does not change cpp-library's own existing test policy.
+
 ## Architecture
 
 ### Module structure (`cmake/`)
