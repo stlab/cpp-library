@@ -817,6 +817,13 @@ target_link_libraries(my-target INTERFACE opencv_core)
 ```
 
 Namespaced targets like `Qt6::Core` and `Boost::filesystem` are tracked automatically.
+For Boost, linked library targets contribute their component names, including
+header-only libraries such as `Boost::asio`; `Boost::headers` and `Boost::boost`
+are umbrella targets rather than components. For other packages, component
+inference requires a tracked `find_package()` call with components or a true
+`<Package>_<component>_FOUND` variable. Header pseudo-targets are excluded
+unless identified as components. Use a mapping when a package's target names
+don't match its component names.
 Exact expression mappings take precedence over expression exclusion and contribute
 their requirements without evaluating conditions. See
 [source-built dependencies](#source-built-dependencies) for the install-interface

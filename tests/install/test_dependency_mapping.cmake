@@ -17,7 +17,7 @@ set_property(GLOBAL PROPERTY _CPP_LIBRARY_PROVIDER_INSTALLED TRUE)
 set_property(GLOBAL PROPERTY "_CPP_LIBRARY_TRACKED_DEP_Boost" "Boost 1.75.0")
 mock_target_links(test2_target "Boost::filesystem")
 _cpp_library_generate_dependencies(RESULT test2_target "mylib")
-verify_output("${RESULT}" "find_dependency(Boost 1.75.0)" "Test 2")
+verify_output("${RESULT}" "find_dependency(Boost 1.75.0 COMPONENTS filesystem)" "Test 2")
 
 # Test 3: Internal cpp-library dependency (tracked)
 run_test("Internal cpp-library dependency")
@@ -203,4 +203,71 @@ cpp_library_map_dependency("ResetProbe::Widgets" "ResetProbe 1.0 COMPONENTS Widg
 mock_target_links(reset_probe "ResetProbe::Widgets")
 _cpp_library_generate_dependencies(RESULT reset_probe "mylib")
 verify_output("${RESULT}" "find_dependency(ResetProbe 1.0 COMPONENTS Widgets)" "Next case has only its own components")
+
+run_test("CPM Boost links infer only linked components")
+set_property(GLOBAL PROPERTY _CPP_LIBRARY_TRACKED_DEP_Boost "")
+set(CPM_PACKAGES Boost)
+set(CPM_PACKAGE_Boost_VERSION 1.93.0)
+set(BOOST_INCLUDE_LIBRARIES "system;date_time;unrelated")
+mock_target_links(boost_components Boost::system Boost::date_time Boost::system Boost::headers Boost::boost)
+_cpp_library_generate_dependencies(RESULT boost_components consumer)
+verify_output("${RESULT}" "find_dependency(Boost 1.93.0 COMPONENTS system date_time)"
+    "Boost source-cache links become distinct components, not broad selections or header targets")
+
+run_test("Boost header libraries differ from umbrella targets")
+set_property(GLOBAL PROPERTY _CPP_LIBRARY_TRACKED_DEP_Boost "")
+set(CPM_PACKAGES Boost)
+set(CPM_PACKAGE_Boost_VERSION 1.93.0)
+mock_target_links(boost_headers Boost::headers Boost::boost Boost::asio Boost::disable_autolinking)
+_cpp_library_generate_dependencies(RESULT boost_headers consumer)
+verify_output("${RESULT}" "find_dependency(Boost 1.93.0 COMPONENTS asio)"
+    "Boost header-only library is a component but utility targets are not")
+
+run_test("Tracked Boost mode and components merge with links")
+set_property(GLOBAL PROPERTY _CPP_LIBRARY_TRACKED_DEP_Boost "")
+_cpp_library_track_find_package(Boost 1.93.0 CONFIG COMPONENTS filesystem system)
+mock_target_links(boost_tracked Boost::system Boost::date_time Boost::headers)
+_cpp_library_generate_dependencies(RESULT boost_tracked consumer)
+verify_output("${RESULT}" "find_dependency(Boost 1.93.0 COMPONENTS filesystem system date_time CONFIG)"
+    "Tracked Boost components and config mode are retained")
+
+run_test("Tracked non-Boost package components merge with links")
+set_property(GLOBAL PROPERTY _CPP_LIBRARY_TRACKED_DEP_Qt6 "")
+_cpp_library_track_find_package(Qt6 6.5.0 CONFIG COMPONENTS Core)
+mock_target_links(qt_tracked Qt6::Core Qt6::Widgets Qt6::Widgets Qt6::headers)
+_cpp_library_generate_dependencies(RESULT qt_tracked consumer)
+verify_output("${RESULT}" "find_dependency(Qt6 6.5.0 COMPONENTS Core Widgets CONFIG)"
+    "Tracked package component contract extends to linked components")
+
+run_test("Package component metadata identifies a component without tracked requests")
+set_property(GLOBAL PROPERTY _CPP_LIBRARY_TRACKED_DEP_Example "")
+set(CPM_PACKAGES Example)
+set(CPM_PACKAGE_Example_VERSION 2.0)
+set(Example_Core_FOUND TRUE)
+mock_target_links(example_component Example::Core)
+_cpp_library_generate_dependencies(RESULT example_component consumer)
+verify_output("${RESULT}" "find_dependency(Example 2.0 COMPONENTS Core)"
+    "Package component metadata identifies a source-cache component")
+unset(Example_Core_FOUND)
+
+run_test("Unknown package header target is not a component")
+_cpp_library_track_find_package(fmt 10.1 CONFIG)
+mock_target_links(fmt_header fmt::fmt-header-only)
+_cpp_library_generate_dependencies(RESULT fmt_header consumer)
+verify_output("${RESULT}" "find_dependency(fmt 10.1 CONFIG)"
+    "Non-component package retains its original requirement")
+
+run_test("Explicitly tracked header component remains a component")
+_cpp_library_track_find_package(Example 1.0 CONFIG COMPONENTS headers)
+mock_target_links(example_headers Example::headers)
+_cpp_library_generate_dependencies(RESULT example_headers consumer)
+verify_output("${RESULT}" "find_dependency(Example 1.0 COMPONENTS headers CONFIG)"
+    "Explicit package component contract takes precedence over header naming")
+
+run_test("Optional provider components retain their role")
+_cpp_library_track_find_package(OptionalPkg 2.0 CONFIG OPTIONAL_COMPONENTS Plugin)
+mock_target_links(optional_package OptionalPkg::Core)
+_cpp_library_generate_dependencies(RESULT optional_package consumer)
+verify_output("${RESULT}" "find_dependency(OptionalPkg 2.0 COMPONENTS Core OPTIONAL_COMPONENTS Plugin CONFIG)"
+    "Linked component is required and optional provider component remains optional")
 
