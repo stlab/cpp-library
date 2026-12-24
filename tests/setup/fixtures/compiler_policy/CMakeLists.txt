@@ -8,7 +8,7 @@ set(FIXTURE_INSTALL OFF CACHE BOOL "" FORCE)
 set(BUILD_DOCS OFF CACHE BOOL "" FORCE)
 
 if(FIXTURE_EXPECT_PRESET)
-    if(NOT CPP_LIBRARY_CXX_CLANG_TIDY STREQUAL "clang-tidy" OR
+    if(NOT CPP_LIBRARY_CXX_CLANG_TIDY STREQUAL "clang-tidy;--warnings-as-errors=*" OR
             DEFINED CMAKE_CXX_CLANG_TIDY)
         message(FATAL_ERROR "The generated lint preset must select only toolkit-owned targets")
     endif()

@@ -13,6 +13,83 @@ function(run)
     endif()
 endfunction()
 
+find_program(clang_tidy NAMES clang-tidy)
+if(clang_tidy)
+    foreach(case clean library test header opt-out scoped)
+        set(build "${test_root}/preset-${case}")
+        file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/compiler_policy/"
+            DESTINATION "${build}/source")
+        file(WRITE "${build}/source/.clang-tidy"
+            "Checks: '-*,modernize-use-nullptr'\nHeaderFilterRegex: '.*'\n")
+        if(case STREQUAL "library" OR case STREQUAL "opt-out")
+            file(APPEND "${build}/source/src/implementation.cpp"
+                "\nint* tidy_diagnostic() { return 0; }\n")
+        elseif(case STREQUAL "test")
+            file(APPEND "${build}/source/tests/public_test.cpp"
+                "\nint* tidy_diagnostic() { return 0; }\n")
+        elseif(case STREQUAL "header")
+            file(APPEND "${build}/source/include/fixture/policy.hpp"
+                "\ninline int* tidy_diagnostic() { return 0; }\n")
+        elseif(case STREQUAL "scoped")
+            file(APPEND "${build}/source/dependency/src/dependency.cpp"
+                "\nint* dependency_tidy_diagnostic() { return 0; }\n")
+            file(APPEND "${build}/source/unrelated.cpp"
+                "\nint* unrelated_tidy_diagnostic() { return 0; }\n")
+        endif()
+        run("${CMAKE_COMMAND}" -S "${build}/source" -B "${build}/bootstrap" -G Ninja
+            "-DTOOLKIT_SOURCE=${toolkit_source}" -DCMAKE_CXX_STANDARD=20
+            -DBUILD_TESTING=OFF)
+        set(override)
+        if(case STREQUAL "opt-out")
+            execute_process(COMMAND "${CMAKE_COMMAND}" --preset clang-tidy -S "${build}/source"
+                "-DTOOLKIT_SOURCE=${toolkit_source}" -DCMAKE_CXX_STANDARD=20
+                -DFIXTURE_DEVELOPMENT=ON "-DCPP_LIBRARY_CXX_CLANG_TIDY=clang-tidy;--fix"
+                RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err)
+            if(NOT result EQUAL 0)
+                message(FATAL_ERROR "Opt-out configuration failed:\n${out}\n${err}")
+            endif()
+        elseif(case STREQUAL "scoped")
+            set(override -DFIXTURE_LINT_TEST=ON "-DFIXTURE_LINT_LOG=${build}/lint.log")
+        endif()
+        if(NOT case STREQUAL "opt-out")
+            run("${CMAKE_COMMAND}" --preset clang-tidy -S "${build}/source"
+                "-DTOOLKIT_SOURCE=${toolkit_source}" -DCMAKE_CXX_STANDARD=20
+                -DFIXTURE_DEVELOPMENT=ON ${override})
+        endif()
+        set(target)
+        if(case STREQUAL "library" OR case STREQUAL "opt-out")
+            set(target --target policy)
+        elseif(case STREQUAL "test")
+            set(target --target public_test)
+        elseif(case STREQUAL "header")
+            set(target --target policy_check_headers)
+        endif()
+        execute_process(COMMAND "${CMAKE_COMMAND}" --build --preset clang-tidy ${target}
+            WORKING_DIRECTORY "${build}/source"
+            RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err)
+        if(case STREQUAL "library" OR case STREQUAL "test" OR case STREQUAL "header")
+            if(result EQUAL 0 OR NOT "${out}${err}" MATCHES "modernize-use-nullptr")
+                message(FATAL_ERROR "${case}: preset must fail on a clang-tidy warning:\n${out}\n${err}")
+            endif()
+        elseif(NOT result EQUAL 0)
+            message(FATAL_ERROR "${case}: preset build must succeed:\n${out}\n${err}")
+        elseif(case STREQUAL "opt-out" AND NOT "${out}${err}" MATCHES "modernize-use-nullptr")
+            message(FATAL_ERROR "The opt-out build must still report the clang-tidy warning:\n${out}\n${err}")
+        endif()
+        if(case STREQUAL "opt-out")
+            file(READ "${build}/source/src/implementation.cpp" fixed_source)
+            if(NOT fixed_source MATCHES "tidy_diagnostic\\(\\) \\{ return nullptr; \\}")
+                message(FATAL_ERROR "The opt-out build must apply the fix-it")
+            endif()
+        elseif(case STREQUAL "scoped" AND "${out}${err}" MATCHES "modernize-use-nullptr")
+            message(FATAL_ERROR "The preset must not analyze dependencies or unrelated targets:\n${out}\n${err}")
+        endif()
+        message(STATUS "PASS generated preset: ${case}")
+    endforeach()
+else()
+    message(STATUS "SKIP generated preset diagnostics: clang-tidy unavailable")
+endif()
+
 set(build "${test_root}/conditional-header-metadata")
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/compiler_policy/"
     DESTINATION "${build}/source")

@@ -992,7 +992,8 @@ The generated `clang-tidy` preset sets `CPP_LIBRARY_CXX_CLANG_TIDY`, a CMake
 command list. It analyzes the top-level library's sources, generated tests,
 examples, in-source runners, and independent public-header checks. It doesn't
 select fetched libraries or unrelated targets for analysis, and it preserves
-their explicit lint settings. A lint failure fails the build.
+their explicit lint settings. The preset promotes clang-tidy warnings to errors,
+so diagnostics fail the build.
 
 Public-header analysis requires a single-configuration Ninja or Makefile
 generator; the supplied preset uses Ninja. It reuses CMake's native verification
@@ -1003,13 +1004,17 @@ Header linting exports compilation metadata for generation-time verification
 targets, even when `CMAKE_EXPORT_COMPILE_COMMANDS` is off. It leaves that cache
 entry and existing targets' export settings unchanged.
 
-To customize the command and its arguments, configure and build with:
+To run a local fix-it build without promoting clang-tidy warnings to errors,
+override the command and build:
 
 ```bash
 cmake --preset clang-tidy \
-  "-DCPP_LIBRARY_CXX_CLANG_TIDY=clang-tidy;--warnings-as-errors=*"
+  "-DCPP_LIBRARY_CXX_CLANG_TIDY=clang-tidy;--fix"
 cmake --build --preset clang-tidy
 ```
+
+Reconfigure without the override to restore the preset's error policy. This
+override doesn't change compiler warnings or any project's `.clang-tidy` policy.
 
 For an existing custom lint preset, replace `CMAKE_CXX_CLANG_TIDY` with
 `CPP_LIBRARY_CXX_CLANG_TIDY`. To regenerate supplied templates, use
