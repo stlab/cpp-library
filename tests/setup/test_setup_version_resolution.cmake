@@ -111,18 +111,21 @@ foreach(rule IN ITEMS ".worktrees/" ".claude/worktrees/")
         message(FATAL_ERROR "Standalone setup.cmake .gitignore is missing ${rule}")
     endif()
 endforeach()
-file(MAKE_DIRECTORY "${TEST_ROOT_DIR}/${TEST_PROJECT_NAME}/.worktrees/example")
-file(WRITE "${TEST_ROOT_DIR}/${TEST_PROJECT_NAME}/.worktrees/example/file.txt" "fixture\n")
-execute_process(
-    COMMAND git -C "${TEST_ROOT_DIR}/${TEST_PROJECT_NAME}" check-ignore --no-index -v
-        .worktrees/example/file.txt
-    RESULT_VARIABLE IGNORE_RESULT
-    OUTPUT_VARIABLE IGNORE_OUTPUT
-    ERROR_VARIABLE IGNORE_ERROR
-)
-if(NOT IGNORE_RESULT EQUAL 0 OR NOT IGNORE_OUTPUT MATCHES "[.]gitignore:[0-9]+:[.]worktrees/")
-    message(FATAL_ERROR "Standalone setup.cmake did not ignore a worktree file:\n${IGNORE_OUTPUT}\n${IGNORE_ERROR}")
-endif()
+foreach(worktree_path IN ITEMS ".worktrees/example/file.txt" ".claude/worktrees/example/file.txt")
+    get_filename_component(worktree_dir "${TEST_ROOT_DIR}/${TEST_PROJECT_NAME}/${worktree_path}" DIRECTORY)
+    file(MAKE_DIRECTORY "${worktree_dir}")
+    file(WRITE "${TEST_ROOT_DIR}/${TEST_PROJECT_NAME}/${worktree_path}" "fixture\n")
+    execute_process(
+        COMMAND git -C "${TEST_ROOT_DIR}/${TEST_PROJECT_NAME}" check-ignore --no-index -v
+            "${worktree_path}"
+        RESULT_VARIABLE IGNORE_RESULT
+        OUTPUT_VARIABLE IGNORE_OUTPUT
+        ERROR_VARIABLE IGNORE_ERROR
+    )
+    if(NOT IGNORE_RESULT EQUAL 0 OR NOT IGNORE_OUTPUT MATCHES "[.]gitignore:[0-9]+:")
+        message(FATAL_ERROR "Standalone setup.cmake did not ignore a worktree file:\n${IGNORE_OUTPUT}\n${IGNORE_ERROR}")
+    endif()
+endforeach()
 message(STATUS "✓ setup.cmake generated a .gitignore that ignores worktrees")
 
 file(REMOVE_RECURSE "${TEST_ROOT_DIR}")
