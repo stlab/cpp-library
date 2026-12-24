@@ -606,6 +606,7 @@ cpp_library_setup(
     [REQUIRES_CPP_VERSION 17|20|23] # C++ version (default: 20)
     [ENABLE_THREADS ON|OFF]        # Transitive thread requirements (default: ON)
     [TEST_TIMEOUT seconds]         # Per-test timeout in seconds (default: 120)
+    [SHARED_TEST_MAIN ON|OFF]      # Shared doctest runtime for ordinary tests (default: OFF)
     [INSTALL_OPTION option_name]   # Independent installation control (default: uppercase NAMESPACE_INSTALL)
     [LICENSE_FILES file_list]      # Additional project-relative or absolute license/notice files
 )
@@ -990,6 +991,13 @@ requirements, including DLL-import definitions for shared libraries. They don't
 receive private implementation settings, the testing configuration header, or
 the private `src/` include root. Runtime DLLs are copied beside generated
 executables on Windows.
+
+Set `SHARED_TEST_MAIN ON` to create one `<project>_doctest_main` compiled
+runtime and link ordinary `TESTS` executables and compiled in-source runners to
+it. The option is OFF by default. The runtime keeps its main and doctest
+implementation in separate archive objects, so tests can provide either or both
+themselves. Compile-fail tests do not link it. Assertion translation units remain
+responsible for their own doctest and standard headers.
 
 The library implementation and in-source tests have a private `src/` include root.
 Place private headers in `src/private/` and include them as
