@@ -350,9 +350,14 @@ function(cpp_library_setup)
     # Copy static templates and configure project-specific presets and CI.
     get_target_property(install_option "${ARG_NAME}" _CPP_LIBRARY_INSTALL_OPTION)
     if(DEFINED CPP_LIBRARY_FORCE_INIT AND CPP_LIBRARY_FORCE_INIT)
-        _cpp_library_copy_templates("${PACKAGE_NAME}" INSTALL_OPTION "${install_option}" FORCE_INIT)
+        _cpp_library_copy_templates("${PACKAGE_NAME}"
+            INSTALL_OPTION "${install_option}"
+            REQUIRES_CPP_VERSION "${ARG_REQUIRES_CPP_VERSION}"
+            FORCE_INIT)
     else()
-        _cpp_library_copy_templates("${PACKAGE_NAME}" INSTALL_OPTION "${install_option}")
+        _cpp_library_copy_templates("${PACKAGE_NAME}"
+            INSTALL_OPTION "${install_option}"
+            REQUIRES_CPP_VERSION "${ARG_REQUIRES_CPP_VERSION}")
     endif()
 
     # Download doctest if we'll need it for tests or examples

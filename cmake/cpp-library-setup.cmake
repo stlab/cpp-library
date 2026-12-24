@@ -150,20 +150,45 @@ function(_cpp_library_setup_core)
 
 endfunction()
 
+# Maps a CMake C++ compile feature version to clang-format's Standard value.
+function(_cpp_library_clang_format_standard OUTPUT_VAR REQUIRES_CPP_VERSION)
+    if(REQUIRES_CPP_VERSION MATCHES "^((c\\+\\+)?03|98)$")
+        set(CLANG_FORMAT_STANDARD "c++03")
+    elseif(REQUIRES_CPP_VERSION MATCHES "^((c\\+\\+)?11|gnu\\+\\+11)$")
+        set(CLANG_FORMAT_STANDARD "c++11")
+    elseif(REQUIRES_CPP_VERSION MATCHES "^((c\\+\\+)?14|gnu\\+\\+14)$")
+        set(CLANG_FORMAT_STANDARD "c++14")
+    elseif(REQUIRES_CPP_VERSION MATCHES "^((c\\+\\+)?17|gnu\\+\\+17)$")
+        set(CLANG_FORMAT_STANDARD "c++17")
+    elseif(REQUIRES_CPP_VERSION MATCHES "^((c\\+\\+)?20|gnu\\+\\+20)$")
+        set(CLANG_FORMAT_STANDARD "c++20")
+    elseif(REQUIRES_CPP_VERSION MATCHES "^((c\\+\\+)?23|gnu\\+\\+23)$")
+        set(CLANG_FORMAT_STANDARD "c++23")
+    elseif(REQUIRES_CPP_VERSION MATCHES "^((c\\+\\+)?26|gnu\\+\\+26)$")
+        set(CLANG_FORMAT_STANDARD "c++2b")
+    else()
+        message(FATAL_ERROR
+            "_cpp_library_clang_format_standard: Unsupported C++ standard '${REQUIRES_CPP_VERSION}'")
+    endif()
+    set(${OUTPUT_VAR} "${CLANG_FORMAT_STANDARD}" PARENT_SCOPE)
+endfunction()
+
 # Copies static templates and configures project-specific presets and CI if missing.
-# - Precondition: PACKAGE_NAME and INSTALL_OPTION identify the current project's package and switch
+# - Precondition: PACKAGE_NAME, INSTALL_OPTION, and REQUIRES_CPP_VERSION identify the current project
 # - Postcondition: missing template files copied to project, CI workflow configured with PACKAGE_NAME substitution
 # - With FORCE_INIT: overwrites existing files
 function(_cpp_library_copy_templates PACKAGE_NAME)
     set(options FORCE_INIT)
-    cmake_parse_arguments(ARG "${options}" "INSTALL_OPTION" "" ${ARGN})
+    cmake_parse_arguments(ARG "${options}" "INSTALL_OPTION;REQUIRES_CPP_VERSION" "" ${ARGN})
     if(NOT ARG_INSTALL_OPTION)
         message(FATAL_ERROR "_cpp_library_copy_templates: INSTALL_OPTION is required")
+    endif()
+    if(NOT ARG_REQUIRES_CPP_VERSION)
+        message(FATAL_ERROR "_cpp_library_copy_templates: REQUIRES_CPP_VERSION is required")
     endif()
 
     # List of static template files to copy
     set(TEMPLATE_FILES
-        ".clang-format"
         ".gitignore"
         ".gitattributes"
         ".vscode/extensions.json"
@@ -185,6 +210,15 @@ function(_cpp_library_copy_templates PACKAGE_NAME)
             message(WARNING "Template file not found: ${source_file}")
         endif()
     endforeach()
+
+    set(clang_format_dest "${CMAKE_CURRENT_SOURCE_DIR}/.clang-format")
+    if(NOT EXISTS "${clang_format_dest}" OR ARG_FORCE_INIT)
+        _cpp_library_clang_format_standard(CPP_LIBRARY_CLANG_FORMAT_STANDARD
+            "${ARG_REQUIRES_CPP_VERSION}")
+        configure_file("${CPP_LIBRARY_ROOT}/templates/.clang-format.in"
+            "${clang_format_dest}" @ONLY)
+        message(STATUS "Configured template file: .clang-format")
+    endif()
 
     set(preset_dest "${CMAKE_CURRENT_SOURCE_DIR}/CMakePresets.json")
     if(NOT EXISTS "${preset_dest}" OR ARG_FORCE_INIT)
