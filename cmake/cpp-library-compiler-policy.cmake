@@ -10,7 +10,9 @@ function(_cpp_library_check_gcc_tidy_modules target)
     get_property(interface_modules TARGET "${target}" PROPERTY INTERFACE_CXX_MODULE_SETS)
     if(modules OR interface_modules)
         message(FATAL_ERROR
-            "cpp-library: GCC clang-tidy cannot analyze target '${target}' with CXX_MODULES file sets")
+            "cpp-library: GCC clang-tidy cannot analyze target '${target}' with CXX_MODULES file sets. "
+            "Tracked by https://github.com/llvm/llvm-project/issues/108455; "
+            "use a build without clang-tidy until supported GCC/CMake/clang-tidy combinations pass with module scanning enabled.")
     endif()
 endfunction()
 
@@ -21,10 +23,13 @@ function(_cpp_library_apply_gcc_tidy_scan_policy target)
     if(type STREQUAL "INTERFACE_LIBRARY" AND NOT command)
         set(command "${CMAKE_CXX_CLANG_TIDY}")
     endif()
-    if(PROJECT_IS_TOP_LEVEL AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND command)
-        # CMake 3.28+ passes GCC module flags that clang-tidy 18-21 rejects:
-        # https://github.com/llvm/llvm-project/issues/108455
-        # Remove when supported GCC/CMake/clang-tidy combinations pass with scanning enabled.
+    if(PROJECT_IS_TOP_LEVEL AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND command AND
+            type MATCHES "^(OBJECT_LIBRARY|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|EXECUTABLE)$")
+        # CMake 3.28+ passes GCC module flags to clang-tidy. llvm/llvm-project#108455
+        # is closed, but the per-target -fmodule-mapper=<path> argument still needs a
+        # CMake removal argument and is not covered by clang-tidy's static removed-args
+        # support. Removal criterion: pass tests/setup/test_compiler_policy.cmake with
+        # supported GCC/CMake/clang-tidy versions while module scanning remains ON.
         set_property(TARGET "${target}" PROPERTY CXX_SCAN_FOR_MODULES OFF)
         cmake_language(EVAL CODE
             "cmake_language(DEFER CALL _cpp_library_check_gcc_tidy_modules [[${target}]])")

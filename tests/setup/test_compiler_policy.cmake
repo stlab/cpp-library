@@ -14,9 +14,9 @@ function(run)
 endfunction()
 
 set(scan_modes toolkit ambient ambient-header-only none)
-if(CPP_LIBRARY_SCAN_TEST_MODE)
-    set(scan_modes "${CPP_LIBRARY_SCAN_TEST_MODE}")
-endif()
+if(CMAKE_VERSION VERSION_LESS 3.26)
+    message(STATUS "SKIP module scan policy: CMake ${CMAKE_VERSION} < 3.26")
+else()
 foreach(mode IN LISTS scan_modes)
     set(build "${test_root}/module-scan-${mode}")
     file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/compiler_policy/"
@@ -44,6 +44,7 @@ foreach(mode IN LISTS scan_modes)
         "-DFIXTURE_HEADER_ONLY=${header_only}")
     message(STATUS "PASS ${mode}: owned module scan policy and unrelated target isolation")
 endforeach()
+endif()
 
 if(EXISTS "${test_root}/module-scan-toolkit/build/compiler-id.txt")
     file(READ "${test_root}/module-scan-toolkit/build/compiler-id.txt" compiler_id)
@@ -62,9 +63,6 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.28 AND compiler_id STREQUAL "GNU")
         message(FATAL_ERROR "GCC clang-tidy with a module file set must fail clearly:\n${out}\n${err}")
     endif()
     message(STATUS "PASS GCC clang-tidy rejects module file sets")
-endif()
-if(CPP_LIBRARY_SCAN_TEST_ONLY)
-    return()
 endif()
 
 set(build "${test_root}/conditional-header-metadata")
@@ -314,6 +312,34 @@ if(NOT command STREQUAL "clang-tidy;--extra-arg=/EHsc")
     message(FATAL_ERROR "MSVC compatibility duplicated the exception-handling argument: ${command}")
 endif()
 message(STATUS "PASS MSVC clang-tidy compatibility without command mutation or duplicate arguments")
+
+find_program(clang_tidy NAMES clang-tidy)
+if(EXISTS "${test_root}/module-scan-toolkit/build/compiler-id.txt")
+    file(READ "${test_root}/module-scan-toolkit/build/compiler-id.txt" compiler_id)
+endif()
+if(EXISTS "${test_root}/module-scan-toolkit/build/compiler-version.txt")
+    file(READ "${test_root}/module-scan-toolkit/build/compiler-version.txt" compiler_version)
+endif()
+if(compiler_id STREQUAL "GNU" AND
+        compiler_version VERSION_GREATER_EQUAL 14.0 AND
+        CMAKE_VERSION VERSION_GREATER_EQUAL 3.28 AND clang_tidy)
+    set(build "${test_root}/gcc-module-scan-compat")
+    file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/compiler_policy/"
+        DESTINATION "${build}/source")
+    set(command "${clang_tidy};--checks=-*,modernize-use-nullptr;--warnings-as-errors=*")
+    file(WRITE "${build}/initial-cache.cmake"
+        "set(CPP_LIBRARY_CXX_CLANG_TIDY [[${command}]] CACHE STRING \"\")\n")
+    run("${CMAKE_COMMAND}" -C "${build}/initial-cache.cmake"
+        -S "${build}/source" -B "${build}/build" -G Ninja
+        "-DTOOLKIT_SOURCE=${toolkit_source}" -DCMAKE_CXX_STANDARD=20
+        -DCMAKE_CXX_SCAN_FOR_MODULES=ON -DCMAKE_BUILD_TYPE=Debug
+        -DBUILD_TESTING=ON -DFIXTURE_DEVELOPMENT=ON)
+    run("${CMAKE_COMMAND}" --build "${build}/build")
+    run("${CMAKE_COMMAND}" --build "${build}/build" --target policy_check_headers)
+    message(STATUS "PASS GCC 14+ CMake 3.28+ build and header analysis with clang-tidy")
+elseif(compiler_id STREQUAL "GNU")
+    message(STATUS "SKIP GCC module-scan compatibility: requires GCC 14+, CMake 3.28+, and clang-tidy")
+endif()
 
 find_program(clang_tidy NAMES clang-tidy)
 if(clang_tidy)
