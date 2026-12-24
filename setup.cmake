@@ -408,6 +408,8 @@ file(WRITE "${PROJECT_DIR}/.gitignore"
 .cache/
 compile_commands.json
 .DS_Store
+.worktrees/
+.claude/worktrees/
 *.swp
 *.swo
 *~
