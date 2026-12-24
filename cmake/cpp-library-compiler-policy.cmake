@@ -27,8 +27,10 @@ function(_cpp_library_apply_gcc_tidy_scan_policy target)
             type MATCHES "^(OBJECT_LIBRARY|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|EXECUTABLE)$")
         # GCC 14+ with CMake 3.28+ passes per-target module arguments to clang-tidy;
         # clang-tidy 19 and 21 reject -fmodule-mapper=<path>, for example.
-        # Related upstream tracker: https://github.com/llvm/llvm-project/issues/108455
-        # (closed; it does not cover CMake's per-target mapper path).
+        # Related upstream trackers:
+        # https://gitlab.kitware.com/cmake/cmake/-/issues/26283
+        # https://github.com/llvm/llvm-project/issues/108455
+        # LLVM #108455 is closed and does not cover CMake's per-target mapper path.
         # Removal criterion: remove this helper and prove tests/setup/test_compiler_policy.cmake
         # passes a GCC 14+/CMake 3.28+/real-clang-tidy build and header analysis with
         # CMAKE_CXX_SCAN_FOR_MODULES=ON and no target-level scan override.

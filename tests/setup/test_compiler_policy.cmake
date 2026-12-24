@@ -317,9 +317,7 @@ if(NOT command STREQUAL "clang-tidy;--extra-arg=/EHsc")
 endif()
 message(STATUS "PASS MSVC clang-tidy compatibility without command mutation or duplicate arguments")
 
-if(EXISTS "${test_root}/module-scan-toolkit/build/compiler-version.txt")
-    file(READ "${test_root}/module-scan-toolkit/build/compiler-version.txt" compiler_version)
-endif()
+find_program(clang_tidy NAMES clang-tidy)
 if(compiler_id STREQUAL "GNU" AND
         compiler_version VERSION_GREATER_EQUAL 14.0 AND
         CMAKE_VERSION VERSION_GREATER_EQUAL 3.28 AND clang_tidy)
