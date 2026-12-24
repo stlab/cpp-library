@@ -49,9 +49,10 @@ installation, bundle dependency targets in the client's export, or add deferred
 install-interface expressions or manual mappings to bypass export requirements.
 Never install or bundle CPM-fetched dependency sources as part of the client.
 
-Validate clients with supported source builds and tests. Do not add or run
-client-specific installation or consumption tests, temporary-prefix round trips,
-dependency-install scripts, or package-manager-specific setup. CMake is not a
+When working on a client, coding agents should validate supported source builds
+and tests. Do not add or run client-specific installation or consumption tests,
+temporary-prefix round trips, dependency-install scripts, or
+package-manager-specific setup. CMake is not a
 package manager, and CPM source declarations do not establish the complete
 transitive installation requirements.
 

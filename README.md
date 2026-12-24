@@ -79,8 +79,9 @@ behavior in the client:
   export prerequisites. Never install or bundle CPM-fetched dependency sources
   as part of the client.
 - Reproduce suspected toolkit gaps before recommending a client workaround.
-  Validate clients with supported source builds and tests. Do not add or run
-  client-specific installation or consumption tests, temporary-prefix round trips,
+  Coding agents should validate clients with supported source builds and tests.
+  Do not add or run client-specific installation or consumption tests,
+  temporary-prefix round trips,
   dependency-install scripts, or package-manager-specific setup. CMake is not a
   package manager, and direct CPM declarations do not determine the full
   transitive installation requirements. Keep reusable packaging fixes and tests
@@ -300,11 +301,11 @@ package config or dependency closure. See the
 [CPM.cmake documentation](https://github.com/cpm-cmake/CPM.cmake#cpm_use_local_packages).
 
 Generated CI builds and tests from source; it does not test installation.
-If you want installation testing, provide a separate workflow that prepares
-dependencies and installs your package. Determine the full dependency closure
-from dependency documentation or a supported package manager; cpp-library cannot
-generate that setup from direct CPM declarations. No installation-specific changes
-to your `CMakeLists.txt` are required. See
+A maintainer who chooses installation testing can provide a separate workflow
+that prepares dependencies and installs the package. Determine the full dependency
+closure from dependency documentation or a supported package manager; cpp-library
+cannot generate that setup from direct CPM declarations. No installation-specific
+changes to your `CMakeLists.txt` are required. See
 [Test installation in your own workflow](docs/installation-testing.md).
 
 cpp-library generates `cpp-library-test-package.cmake` in your build directory
