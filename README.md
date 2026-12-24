@@ -754,6 +754,29 @@ DOCS_OPTIONS
 A project's custom `docs/Doxyfile` retains its own layout configuration; the shared
 layout is not appended to or imposed on that override.
 
+### `cpp_library_apply_development_policy`
+
+Apply the toolkit's development policy to targets you create after
+`cpp_library_setup()`. `OWNER` names the library target created by setup;
+`TARGET` names an existing compiled library or executable target.
+
+```cmake
+add_library(test-support STATIC tests/support.cpp)
+target_link_libraries(test-support PRIVATE mylib::my-library)
+cpp_library_apply_development_policy(TARGET test-support OWNER my-library)
+
+add_executable(custom-test tests/main.cpp)
+target_link_libraries(custom-test PRIVATE test-support)
+cpp_library_apply_development_policy(TARGET custom-test OWNER my-library)
+cpp_library_copy_runtime_dlls(custom-test)
+```
+
+The helper adds strict warning flags privately for C++ sources and copies the
+owner's effective toolkit clang-tidy command to the target when enabled. It
+doesn't alter source files, include directories, or unrelated targets. Call it
+for each target that needs the policy; it doesn't propagate through links.
+Toolkit-created tests and examples already receive this policy.
+
 ### `cpp_library_copy_runtime_dlls`
 
 ```cmake
