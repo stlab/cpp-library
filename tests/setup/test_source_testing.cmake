@@ -33,7 +33,7 @@ foreach(shared OFF ON)
         "-DTOOLKIT_SOURCE=${toolkit_source}" "-DBUILD_SHARED_LIBS=${shared}"
         "-DFILE_SET_GENERATION=${shared}"
         "-DCMAKE_UNITY_BUILD=${shared}"
-        "-DSHARED_TEST_MAIN=ON"
+        "-DSHARED_TEST_MAIN=oN"
         "-DFETCHCONTENT_BASE_DIR=${test_root}/dependencies")
     run("${CMAKE_COMMAND}" --build "${build}/build" --target existing sample_in_source_tests)
     run("${CMAKE_COMMAND}" --build "${build}/build")
@@ -93,7 +93,7 @@ foreach(mode disabled header-only nested)
     if(mode STREQUAL "disabled")
         list(APPEND options -DBUILD_TESTING=OFF)
     elseif(mode STREQUAL "header-only")
-        list(APPEND options -DHEADER_ONLY=ON)
+        list(APPEND options -DHEADER_ONLY=ON -DSHARED_TEST_MAIN=fAlSe)
     else()
         file(WRITE "${build}/source/CMakeLists.txt"
             "cmake_minimum_required(VERSION 3.24)\nproject(consumer LANGUAGES CXX)\nadd_subdirectory(library)\n")
