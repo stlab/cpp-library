@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: BSL-1.0
+#
+# Run as: cmake -P tests/setup/test_gitignore.cmake
 cmake_minimum_required(VERSION 3.24)
 
 get_filename_component(toolkit_source "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
