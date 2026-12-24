@@ -12,8 +12,9 @@ application or dependency bundle.
   requirement calls for installation.
 - Installing a component does not install its dependencies. CMake cannot
   generally provide that guarantee across arbitrary dependencies and build
-  systems. The client or package manager is responsible for making those
-  dependencies available.
+  systems. Dependencies must be installed separately and resolved as installed
+  packages before configuring the component for installation. The client owns
+  their installation methodology and package-manager choice.
 - Provide component install rules and dependency information for package
   managers and other explicit installation workflows. Do not treat the
   resulting artifacts as self-contained, distributable packages with their
@@ -22,9 +23,19 @@ application or dependency bundle.
   files. Most clients following the recommended CPM workflow should not need
   additional installation configuration.
 
-These are design goals, not a claim that every existing example or API already
-meets them. In particular, the README describes installation as optional but
-does not yet state this policy as strongly.
+CMake is not a package manager, and direct CPM source declarations do not
+describe the full transitive installation requirements. Determine those
+requirements from dependency documentation or a supported package manager;
+do not generate a client installation test by staging only direct dependencies.
+cpp-library itself should test its installation support, including installed
+consumers, with controlled fixtures and independently installed dependencies
+where needed.
+
+Do not enable dependency installation, bundle dependency targets, or introduce
+deferred install-interface expressions or manual mappings to bypass missing
+installed packages or export prerequisites. Source builds use CPM and ordinary
+target links; retain explicit mappings for genuine package-identity or tracking
+gaps.
 
 ## Existing behavior
 

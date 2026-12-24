@@ -5,23 +5,33 @@ GitHub Actions workflow. Generated cpp-library CI tests source builds, not
 installation. You do not need installation-specific dependency declarations
 in your library's `CMakeLists.txt`.
 
+This example is for maintainers who choose their own installation workflow.
+Coding agents must not add or run client-specific installation or consumption
+tests, temporary-prefix round trips, dependency-install scripts, or
+package-manager-specific setup. This restriction does not apply to cpp-library's
+own installation and installed-consumer tests, which verify toolkit behavior
+using controlled fixtures and independently installed dependencies where needed.
+
 ## Before you begin
 
 Declare dependencies after `cpp_library_setup()`. Generate your consumer
 presets and CI with cpp-library, and use ordinary `target_link_libraries()`
 calls for dependencies.
 
-Identify every required dependency, its version, and how to install it
-independently. Source locations alone do not describe installation recipes.
-Dependencies must be available as installed packages before you configure
-your library for installation.
+Identify the full transitive set of required dependencies, their versions, and
+how to install them independently, using dependency documentation or a supported
+package manager. CMake is not a package manager, and CPM source declarations
+alone do not describe installation recipes or the complete dependency graph.
+Dependencies must be available as installed packages before you configure your
+library for installation.
 
 ## Add a workflow
 
-Copy the [cel-euclid installation workflow](examples/cel-euclid-install.yml) to
-`.github/workflows/install.yml` in cel-euclid. For another library, replace the
-dependency checkouts, their installation commands, and the installation-option
-name with those for your project.
+The [cel-euclid installation workflow](examples/cel-euclid-install.yml) is a
+project-specific illustration, not a generated or generally applicable recipe.
+Before adapting it, verify the full dependency closure and installation procedures
+for the versions you use. Do not assume that installing the direct dependencies
+from their CPM source declarations also installs their dependencies.
 
 The example runs on manual dispatch and performs these steps:
 
@@ -34,9 +44,8 @@ The example runs on manual dispatch and performs these steps:
 5. Run the existing cpp-library package-artifact check.
 
 The GLM-specific setting belongs in GLM's installation command, not the
-client's `CPMAddPackage()` declaration. The workflow accounts for cel-runtime
-and cel-parser as well as GLM: all required packages must be installed even
-when only GLM is maintained outside the CEL project.
+client's `CPMAddPackage()` declaration. The example names cel-runtime and
+cel-parser as well as GLM, but their own requirements must also be checked.
 
 Run the workflow from your repository's **Actions** tab. During configuration,
 confirm that CPM reports local packages for the installed dependencies rather
