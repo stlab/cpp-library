@@ -234,10 +234,12 @@ verify_output("${RESULT}" "find_dependency(Boost 1.93.0 COMPONENTS filesystem sy
 run_test("Tracked non-Boost package components merge with links")
 set_property(GLOBAL PROPERTY _CPP_LIBRARY_TRACKED_DEP_Qt6 "")
 _cpp_library_track_find_package(Qt6 6.5.0 CONFIG COMPONENTS Core)
+set(Qt6_Widgets_FOUND TRUE)
 mock_target_links(qt_tracked Qt6::Core Qt6::Widgets Qt6::Widgets Qt6::headers)
 _cpp_library_generate_dependencies(RESULT qt_tracked consumer)
 verify_output("${RESULT}" "find_dependency(Qt6 6.5.0 COMPONENTS Core Widgets CONFIG)"
     "Tracked package component contract extends to linked components")
+unset(Qt6_Widgets_FOUND)
 
 run_test("Package component metadata identifies a component without tracked requests")
 set_property(GLOBAL PROPERTY _CPP_LIBRARY_TRACKED_DEP_Example "")
@@ -266,8 +268,10 @@ verify_output("${RESULT}" "find_dependency(Example 1.0 COMPONENTS headers CONFIG
 
 run_test("Optional provider components retain their role")
 _cpp_library_track_find_package(OptionalPkg 2.0 CONFIG OPTIONAL_COMPONENTS Plugin)
+set(OptionalPkg_Core_FOUND TRUE)
 mock_target_links(optional_package OptionalPkg::Core)
 _cpp_library_generate_dependencies(RESULT optional_package consumer)
 verify_output("${RESULT}" "find_dependency(OptionalPkg 2.0 COMPONENTS Core OPTIONAL_COMPONENTS Plugin CONFIG)"
     "Linked component is required and optional provider component remains optional")
+unset(OptionalPkg_Core_FOUND)
 

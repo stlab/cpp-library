@@ -175,8 +175,18 @@ function(_cpp_library_resolve_dependency LIB NAMESPACE OUTPUT_VAR)
             if(ARGC GREATER 4 AND FIND_PACKAGE_NAME STREQUAL PKG_NAME
                     AND NOT COMPONENT STREQUAL PKG_NAME)
                 set(HAS_COMPONENTS FALSE)
-                if(PKG_NAME STREQUAL "Boost"
-                        OR TRACKED_CALL MATCHES "(^| )(OPTIONAL_)?COMPONENTS +")
+                set(TRACKED_COMPONENTS "")
+                if(TRACKED_CALL MATCHES "(^| )COMPONENTS +")
+                    string(REGEX REPLACE "^.* COMPONENTS +" "" COMPONENTS_PART "${TRACKED_CALL}")
+                    string(REGEX REPLACE " +(OPTIONAL_COMPONENTS|CONFIG|NO_MODULE|REQUIRED).*" "" COMPONENTS_PART "${COMPONENTS_PART}")
+                    string(STRIP "${COMPONENTS_PART}" COMPONENTS_PART)
+                    string(REPLACE " " ";" TRACKED_COMPONENTS "${COMPONENTS_PART}")
+                endif()
+                if(COMPONENT IN_LIST TRACKED_COMPONENTS)
+                    set(HAS_COMPONENTS TRUE)
+                elseif(PKG_NAME STREQUAL "Boost"
+                        AND NOT COMPONENT MATCHES "(^|[-_])(headers?|boost)($|[-_])"
+                        AND NOT COMPONENT MATCHES "^(disable_autolinking|dynamic_linking|diagnostic_definitions)$")
                     set(HAS_COMPONENTS TRUE)
                 endif()
                 set(COMPONENT_FOUND_VAR "${FIND_PACKAGE_NAME}_${COMPONENT}_FOUND")
