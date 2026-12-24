@@ -15,7 +15,9 @@ function(CPMAddPackage)
 endfunction()
 
 set(docs_args)
-if(CASE STREQUAL "tutorials")
+if(CASE STREQUAL "default" OR CASE STREQUAL "mathjax-lowercase-svg")
+    list(APPEND docs_args DOCS_INPUTS "formulas.dox")
+elseif(CASE STREQUAL "tutorials")
     list(APPEND docs_args DOCS_INPUTS "tutorials")
 elseif(CASE STREQUAL "no-groups")
     file(WRITE "${CMAKE_CURRENT_SOURCE_DIR}/include/fixture/api.hpp"
@@ -26,6 +28,26 @@ elseif(CASE STREQUAL "path-overrides")
     list(APPEND docs_args DOCS_OPTIONS
         "FULL_PATH_NAMES = YES"
         "STRIP_FROM_PATH = \"${CMAKE_CURRENT_SOURCE_DIR}\"")
+elseif(CASE STREQUAL "mathjax-disabled")
+    list(APPEND docs_args DOCS_OPTIONS "USE_MATHJAX = NO")
+elseif(CASE STREQUAL "mathjax-html-output")
+    list(APPEND docs_args DOCS_INPUTS "formulas.dox"
+        DOCS_OPTIONS "HTML_OUTPUT = mathjax-pages")
+elseif(CASE STREQUAL "mathjax-html-extension")
+    list(APPEND docs_args DOCS_INPUTS "formulas.dox"
+        DOCS_OPTIONS
+            "HTML_OUTPUT = mathjax-pages"
+            "HTML_FILE_EXTENSION = .xhtml")
+elseif(CASE STREQUAL "mathjax-unmatched-format")
+    list(APPEND docs_args DOCS_OPTIONS "MATHJAX_FORMAT = chtml")
+elseif(CASE STREQUAL "mathjax-lowercase-svg")
+    list(APPEND docs_args DOCS_OPTIONS "MATHJAX_FORMAT = svg")
+elseif(CASE STREQUAL "mathjax-lowercase-chtml")
+    list(APPEND docs_args DOCS_INPUTS "formulas.dox"
+        DOCS_OPTIONS
+        "USE_MATHJAX = yes"
+        "MATHJAX_FORMAT = chtml"
+        "MATHJAX_RELPATH = https://cdn.jsdelivr.net/npm/mathjax@3.2.2/")
 endif()
 if(CASE STREQUAL "layout-brief")
     list(APPEND docs_args DOCS_OPTIONS "REPEAT_BRIEF = NO")

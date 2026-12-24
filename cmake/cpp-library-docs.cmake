@@ -90,6 +90,10 @@ function(_cpp_library_setup_docs)
         # Preserve Doxygen's exit code when PowerShell receives non-fatal warnings.
         add_custom_target(docs
             COMMAND PowerShell -Command "& '${DOXYGEN_EXECUTABLE}' '${DOXYFILE_OUT}' 2>&1; exit $LASTEXITCODE"
+            COMMAND ${CMAKE_COMMAND}
+                "-DDOXYFILE=${DOXYFILE_OUT}"
+                "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+                -P "${CPP_LIBRARY_ROOT}/cmake/cpp-library-mathjax.cmake"
             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
             COMMENT "Generating API documentation with Doxygen"
             VERBATIM
@@ -98,6 +102,10 @@ function(_cpp_library_setup_docs)
         # On Unix-like systems, use shell redirection
         add_custom_target(docs
             COMMAND ${DOXYGEN_EXECUTABLE} ${DOXYFILE_OUT} 2>&1
+            COMMAND ${CMAKE_COMMAND}
+                "-DDOXYFILE=${DOXYFILE_OUT}"
+                "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+                -P "${CPP_LIBRARY_ROOT}/cmake/cpp-library-mathjax.cmake"
             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
             COMMENT "Generating API documentation with Doxygen"
             VERBATIM
