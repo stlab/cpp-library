@@ -704,13 +704,17 @@ project-specific deltas above. Documentation is configured only for top-level
 projects with `BUILD_DOCS` enabled.
 
 The shared template renders formulas with the pinned MathJax 3.2.2 distribution
-loaded from jsDelivr. Generated HTML applies Subresource Integrity and
-`crossorigin="anonymous"` to the pinned SVG script. Building the documentation
-does not download MathJax, but readers need access to the CDN to render formulas.
+loaded from jsDelivr. The `docs` target applies Subresource Integrity and
+`crossorigin="anonymous"` to the pinned entry script. SRI covers that entry
+script; MathJax 3 may load TeX extensions or accessibility assets dynamically
+afterward, and those later requests have separate network behavior and are not
+covered by this entry-script hash. Building the documentation does not download
+MathJax, but readers need access to the CDN to render formulas.
 For offline use, host a verified MathJax 3.2.2 distribution alongside the HTML
 and set `MATHJAX_RELPATH` through `DOCS_OPTIONS` to its location relative to the
-HTML output directory. You can instead set `USE_MATHJAX = NO`; Doxygen then needs
-a LaTeX toolchain to generate formula images.
+HTML output directory. This local path replaces the CDN entry script and does not
+apply the jsDelivr integrity hash. You can instead set `USE_MATHJAX = NO`; Doxygen
+then needs a LaTeX toolchain to generate formula images.
 
 The shared template uses the stlab-derived `templates/DoxygenLayout.xml` for
 tutorial-first navigation: **Tutorials** contains the main page and authored
