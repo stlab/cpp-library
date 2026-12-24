@@ -7,8 +7,8 @@ last_accessed: 2026-12-16T01:03:07Z
 last_reinforced: 2026-12-16T01:03:07Z
 access_count: 1
 sources:
-  - "cmake/cpp-library-compiler-policy.cmake:56-96"
-  - "tests/setup/fixtures/compiler_policy/CMakeLists.txt:100-135"
+  - "cmake/cpp-library-compiler-policy.cmake:94-134"
+  - "tests/setup/fixtures/compiler_policy/CMakeLists.txt:174-205"
 tags: ["cmake", "clang-tidy", "header-verification", "compiler-policy"]
 tier: knowledge
 ---
@@ -21,4 +21,4 @@ Native verification targets are created after configuration. `_cpp_library_setup
 
 `_cpp_library_enable_header_compile_commands()` is deferred: it enables the directory variable after existing targets are initialized, allowing native verification compile metadata without changing existing targets or the user's cache setting. Preserve that timing when refactoring compile-database export.
 
-Sources: cmake/cpp-library-compiler-policy.cmake:56-96. Regression fixture for late-generated, conditional, C-language, and skipped headers: tests/setup/fixtures/compiler_policy/CMakeLists.txt:100-135. Validate with `cmake -P tests/setup/test_compiler_policy.cmake`.
+Sources: cmake/cpp-library-compiler-policy.cmake:94-134. Regression fixture for late-generated, conditional, C-language, and skipped headers: tests/setup/fixtures/compiler_policy/CMakeLists.txt:174-205. Validate with `cmake -P tests/setup/test_compiler_policy.cmake`.

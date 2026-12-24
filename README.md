@@ -1042,6 +1042,15 @@ cmake --preset clang-tidy -U CMAKE_CXX_CLANG_TIDY
 An explicitly configured `CMAKE_CXX_CLANG_TIDY` retains CMake's global target
 initialization behavior, including analysis of dependencies.
 
+With GCC 14+ and CMake 3.28+ and either clang-tidy setting, cpp-library disables module scanning on
+its top-level compiled analysis targets and clangd header-indexing targets.
+It leaves unrelated targets unchanged and rejects `CXX_MODULES` file sets on
+these toolkit-owned targets. Use `CPP_LIBRARY_CXX_CLANG_TIDY` for GCC builds
+instead of the ambient `CMAKE_CXX_CLANG_TIDY`, because ambient analysis can
+still select dependencies and unrelated targets. Analysis of sources that import
+modules is not supported by this workaround; use a separate build without
+clang-tidy for module builds.
+
 #### In-source tests
 
 Put tests for unnamed-namespace components in the same `.cpp` file as the
