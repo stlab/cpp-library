@@ -13,6 +13,60 @@ function(run)
     endif()
 endfunction()
 
+set(scan_modes toolkit ambient ambient-header-only none)
+if(CPP_LIBRARY_SCAN_TEST_MODE)
+    set(scan_modes "${CPP_LIBRARY_SCAN_TEST_MODE}")
+endif()
+foreach(mode IN LISTS scan_modes)
+    set(build "${test_root}/module-scan-${mode}")
+    file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/compiler_policy/"
+        DESTINATION "${build}/source")
+    set(command "${CMAKE_COMMAND};-E;true")
+    set(cache "${build}/initial-cache.cmake")
+    file(WRITE "${cache}" "")
+    set(analysis OFF)
+    set(header_only OFF)
+    if(mode STREQUAL "toolkit")
+        file(APPEND "${cache}" "set(CPP_LIBRARY_CXX_CLANG_TIDY [[${command}]] CACHE STRING \"\")\n")
+        set(analysis ON)
+    elseif(mode MATCHES "^ambient")
+        file(APPEND "${cache}" "set(CMAKE_CXX_CLANG_TIDY [[${command}]] CACHE STRING \"\")\n")
+        set(analysis ON)
+    endif()
+    if(mode STREQUAL "ambient-header-only")
+        set(header_only ON)
+    endif()
+    run("${CMAKE_COMMAND}" -C "${cache}" -S "${build}/source" -B "${build}/build" -G Ninja
+        "-DTOOLKIT_SOURCE=${toolkit_source}" -DCMAKE_CXX_STANDARD=17
+        -DCMAKE_CXX_SCAN_FOR_MODULES=ON -DBUILD_TESTING=ON -DFIXTURE_DEVELOPMENT=ON
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+        -DFIXTURE_LINT_TEST=ON -DFIXTURE_SCAN_TEST=ON "-DFIXTURE_ANALYSIS=${analysis}"
+        "-DFIXTURE_HEADER_ONLY=${header_only}")
+    message(STATUS "PASS ${mode}: owned module scan policy and unrelated target isolation")
+endforeach()
+
+if(EXISTS "${test_root}/module-scan-toolkit/build/compiler-id.txt")
+    file(READ "${test_root}/module-scan-toolkit/build/compiler-id.txt" compiler_id)
+endif()
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.28 AND compiler_id STREQUAL "GNU")
+    execute_process(COMMAND "${CMAKE_COMMAND}"
+        -C "${test_root}/module-scan-toolkit/initial-cache.cmake"
+        -S "${test_root}/module-scan-toolkit/source" -B "${test_root}/module-set/build" -G Ninja
+        "-DTOOLKIT_SOURCE=${toolkit_source}" -DCMAKE_CXX_STANDARD=20
+        -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DBUILD_TESTING=ON -DFIXTURE_DEVELOPMENT=ON
+        -DFIXTURE_LINT_TEST=ON -DFIXTURE_SCAN_TEST=ON -DFIXTURE_ANALYSIS=ON
+        -DFIXTURE_MODULE_SET=ON
+        RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(result EQUAL 0 OR NOT "${out}${err}" MATCHES "GCC clang-tidy" OR
+            NOT "${out}${err}" MATCHES "CXX_MODULES")
+        message(FATAL_ERROR "GCC clang-tidy with a module file set must fail clearly:\n${out}\n${err}")
+    endif()
+    message(STATUS "PASS GCC clang-tidy rejects module file sets")
+endif()
+if(CPP_LIBRARY_SCAN_TEST_ONLY)
+    return()
+endif()
+
 set(build "${test_root}/conditional-header-metadata")
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/compiler_policy/"
     DESTINATION "${build}/source")

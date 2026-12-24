@@ -4,6 +4,33 @@ include_guard(GLOBAL)
 set(CPP_LIBRARY_CXX_CLANG_TIDY "" CACHE STRING
     "clang-tidy command list for the top-level cpp-library project")
 
+# Reject module file sets added after toolkit target creation.
+function(_cpp_library_check_gcc_tidy_modules target)
+    get_property(modules TARGET "${target}" PROPERTY CXX_MODULE_SETS)
+    get_property(interface_modules TARGET "${target}" PROPERTY INTERFACE_CXX_MODULE_SETS)
+    if(modules OR interface_modules)
+        message(FATAL_ERROR
+            "cpp-library: GCC clang-tidy cannot analyze target '${target}' with CXX_MODULES file sets")
+    endif()
+endfunction()
+
+# Avoid GCC module scanner arguments on toolkit-owned clang-tidy targets.
+function(_cpp_library_apply_gcc_tidy_scan_policy target)
+    get_property(command TARGET "${target}" PROPERTY CXX_CLANG_TIDY)
+    get_target_property(type "${target}" TYPE)
+    if(type STREQUAL "INTERFACE_LIBRARY" AND NOT command)
+        set(command "${CMAKE_CXX_CLANG_TIDY}")
+    endif()
+    if(PROJECT_IS_TOP_LEVEL AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND command)
+        # CMake 3.28+ passes GCC module flags that clang-tidy 18-21 rejects:
+        # https://github.com/llvm/llvm-project/issues/108455
+        # Remove when supported GCC/CMake/clang-tidy combinations pass with scanning enabled.
+        set_property(TARGET "${target}" PROPERTY CXX_SCAN_FOR_MODULES OFF)
+        cmake_language(EVAL CODE
+            "cmake_language(DEFER CALL _cpp_library_check_gcc_tidy_modules [[${target}]])")
+    endif()
+endfunction()
+
 function(_cpp_library_apply_library_policy target visibility)
     target_compile_options("${target}" ${visibility}
         "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:__cplusplus>")
@@ -12,6 +39,7 @@ function(_cpp_library_apply_library_policy target visibility)
         set_property(TARGET "${target}" PROPERTY _CPP_LIBRARY_CXX_CLANG_TIDY "${command}")
         set_property(TARGET "${target}" PROPERTY CXX_CLANG_TIDY "${command}")
     endif()
+    _cpp_library_apply_gcc_tidy_scan_policy("${target}")
 endfunction()
 
 function(_cpp_library_get_clang_tidy output)
@@ -51,6 +79,7 @@ function(_cpp_library_apply_development_policy target owner)
     if(command)
         set_property(TARGET "${target}" PROPERTY CXX_CLANG_TIDY "${command}")
     endif()
+    _cpp_library_apply_gcc_tidy_scan_policy("${target}")
 endfunction()
 
 function(_cpp_library_setup_header_lint owner)
