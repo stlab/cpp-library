@@ -33,6 +33,13 @@ elseif(CASE STREQUAL "mathjax-disabled")
 elseif(CASE STREQUAL "mathjax-html-output")
     list(APPEND docs_args DOCS_INPUTS "formulas.dox"
         DOCS_OPTIONS "HTML_OUTPUT = mathjax-pages")
+elseif(CASE STREQUAL "mathjax-html-extension")
+    list(APPEND docs_args DOCS_INPUTS "formulas.dox"
+        DOCS_OPTIONS
+            "HTML_OUTPUT = mathjax-pages"
+            "HTML_FILE_EXTENSION = .xhtml")
+elseif(CASE STREQUAL "mathjax-unmatched-format")
+    list(APPEND docs_args DOCS_OPTIONS "MATHJAX_FORMAT = chtml")
 endif()
 if(CASE STREQUAL "layout-brief")
     list(APPEND docs_args DOCS_OPTIONS "REPEAT_BRIEF = NO")

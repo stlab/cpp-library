@@ -25,11 +25,18 @@ endfunction()
 
 _cpp_library_last_doxygen_assignment("${DOXYFILE}" "OUTPUT_DIRECTORY" output_directory)
 _cpp_library_last_doxygen_assignment("${DOXYFILE}" "HTML_OUTPUT" html_output)
+_cpp_library_last_doxygen_assignment("${DOXYFILE}" "HTML_FILE_EXTENSION" html_extension)
+_cpp_library_last_doxygen_assignment("${DOXYFILE}" "USE_MATHJAX" use_mathjax)
+_cpp_library_last_doxygen_assignment("${DOXYFILE}" "MATHJAX_RELPATH" mathjax_relpath)
+_cpp_library_last_doxygen_assignment("${DOXYFILE}" "MATHJAX_FORMAT" mathjax_format)
 if(NOT DEFINED output_directory)
     set(output_directory "${BINARY_DIR}")
 endif()
 if(NOT DEFINED html_output)
     set(html_output "html")
+endif()
+if(NOT DEFINED html_extension)
+    set(html_extension ".html")
 endif()
 if(IS_ABSOLUTE "${output_directory}")
     set(output_directory_absolute "${output_directory}")
@@ -51,16 +58,45 @@ set(_cpp_library_mathjax_script "src=\"${_cpp_library_mathjax_url}/es5/tex-svg.j
 set(_cpp_library_mathjax_integrated_script
     "${_cpp_library_mathjax_script} integrity=\"${_cpp_library_mathjax_integrity}\" crossorigin=\"anonymous\"")
 
-file(GLOB_RECURSE _cpp_library_html_files "${html_directory}/*.html")
+set(_cpp_library_mathjax_pinned false)
+if(use_mathjax STREQUAL "YES"
+    AND mathjax_relpath STREQUAL "${_cpp_library_mathjax_url}")
+    set(_cpp_library_mathjax_pinned true)
+endif()
+if(_cpp_library_mathjax_pinned
+    AND NOT mathjax_format STREQUAL "SVG")
+    message(FATAL_ERROR
+        "cpp-library-mathjax: pinned jsDelivr entry script is not SVG; "
+        "SRI is defined for the pinned SVG script only")
+endif()
+
+file(GLOB_RECURSE _cpp_library_html_files
+    "${html_directory}/*${html_extension}")
+set(_cpp_library_patched_file_count 0)
 foreach(_cpp_library_html_file IN LISTS _cpp_library_html_files)
     file(READ "${_cpp_library_html_file}" _cpp_library_html)
     string(FIND "${_cpp_library_html}" "${_cpp_library_mathjax_script}" _cpp_library_script_position)
-    if(NOT _cpp_library_script_position LESS 0)
+    string(FIND "${_cpp_library_html}" "${_cpp_library_mathjax_integrated_script}" _cpp_library_integrated_position)
+    if(NOT _cpp_library_integrated_position LESS 0)
+        math(EXPR _cpp_library_patched_file_count
+            "${_cpp_library_patched_file_count} + 1")
+    elseif(NOT _cpp_library_script_position LESS 0)
         string(REPLACE
             "${_cpp_library_mathjax_script}"
             "${_cpp_library_mathjax_integrated_script}"
             _cpp_library_html
             "${_cpp_library_html}")
         file(WRITE "${_cpp_library_html_file}" "${_cpp_library_html}")
+        math(EXPR _cpp_library_patched_file_count
+            "${_cpp_library_patched_file_count} + 1")
     endif()
 endforeach()
+if(_cpp_library_mathjax_pinned
+    AND NOT mathjax_format STREQUAL "SVG")
+    message(FATAL_ERROR
+        "cpp-library-mathjax: pinned jsDelivr entry script is not SVG")
+elseif(_cpp_library_mathjax_pinned
+    AND _cpp_library_patched_file_count EQUAL 0)
+    message(FATAL_ERROR
+        "cpp-library-mathjax: pinned jsDelivr entry script was not found in generated HTML")
+endif()
