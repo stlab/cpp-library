@@ -81,8 +81,12 @@ behavior in the client:
 - Reproduce suspected toolkit gaps before recommending a client workaround.
   Validate clients with supported source builds and tests. Do not add or run
   client-specific installation or consumption tests, temporary-prefix round trips,
-  dependency-install scripts, or package-manager-specific setup. Keep reusable
-  packaging fixes and tests in cpp-library; its existing test policy is unchanged.
+  dependency-install scripts, or package-manager-specific setup. CMake is not a
+  package manager, and direct CPM declarations do not determine the full
+  transitive installation requirements. Keep reusable packaging fixes and tests
+  in cpp-library. Its own installation and installed-consumer tests are allowed
+  and should use controlled fixtures and independently installed dependencies
+  where needed.
 
 ## Quick Start
 
@@ -297,9 +301,11 @@ package config or dependency closure. See the
 
 Generated CI builds and tests from source; it does not test installation.
 If you want installation testing, provide a separate workflow that prepares
-dependencies and installs your package. No installation-specific changes to your
-`CMakeLists.txt` are required. See [Test installation in your own workflow](docs/installation-testing.md)
-for a cel-euclid example with GLM and the CEL packages.
+dependencies and installs your package. Determine the full dependency closure
+from dependency documentation or a supported package manager; cpp-library cannot
+generate that setup from direct CPM declarations. No installation-specific changes
+to your `CMakeLists.txt` are required. See
+[Test installation in your own workflow](docs/installation-testing.md).
 
 cpp-library generates `cpp-library-test-package.cmake` in your build directory
 for optional artifact checking. It checks that the root package's `Config.cmake`,

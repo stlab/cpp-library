@@ -23,6 +23,14 @@ application or dependency bundle.
   files. Most clients following the recommended CPM workflow should not need
   additional installation configuration.
 
+CMake is not a package manager, and direct CPM source declarations do not
+describe the full transitive installation requirements. Determine those
+requirements from dependency documentation or a supported package manager;
+do not generate a client installation test by staging only direct dependencies.
+cpp-library itself should test its installation support, including installed
+consumers, with controlled fixtures and independently installed dependencies
+where needed.
+
 Do not enable dependency installation, bundle dependency targets, or introduce
 deferred install-interface expressions or manual mappings to bypass missing
 installed packages or export prerequisites. Source builds use CPM and ordinary

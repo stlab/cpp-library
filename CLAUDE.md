@@ -18,6 +18,7 @@ C++ compiler and Ninja; documentation rendering also requires Doxygen:
 ```bash
 cmake -P tests/install/CMakeLists.txt              # dependency mapping/merging unit tests
 cmake -P tests/install/test_provider_merge.cmake   # dependency provider merge tests
+cmake -P tests/install/test_nested_install.cmake   # install and installed-consumer round trips
 cmake -P tests/setup/test_setup_version_resolution.cmake  # setup.cmake version-resolution integration test
 cmake -P tests/setup/test_runtime_dlls.cmake     # custom target DLL deployment; requires compiler and Ninja
 cmake -P tests/docs/test_docs.cmake              # docs extensions and rendering; requires Doxygen and Ninja
@@ -57,8 +58,13 @@ Never install or bundle CPM-fetched dependency sources as part of the client.
 
 Validate clients with supported source builds and tests. Do not add or run
 client-specific installation or consumption tests, temporary-prefix round trips,
-dependency-install scripts, or package-manager-specific setup. This restriction
-does not change cpp-library's own existing test policy.
+dependency-install scripts, or package-manager-specific setup. CMake is not a
+package manager, and CPM source declarations do not establish the full
+transitive installation requirements.
+
+This restriction applies to clients, not cpp-library itself. Test cpp-library's
+installation support, including installed-consumer behavior, with required
+dependencies already installed or with controlled test fixtures.
 
 ## Architecture
 
@@ -103,4 +109,9 @@ Static files copied verbatim (or via `configure_file()` for `.in` files) into a 
 
 ### `tests/`
 
-Not C++ unit tests — these are `cmake -P` scripts that test the CMake functions themselves in isolation, using mocked `get_target_property()` and manually-reset `GLOBAL` properties between cases (see `run_test()` macro in `tests/install/CMakeLists.txt`). When adding a new dependency-mapping test case, follow the pattern in `tests/install/README.md` (`run_test()` → set up mock target/links → call the function under test → `verify_output()`).
+These `cmake -P` scripts include both mocked unit tests and integration tests
+that configure, build, install, and consume controlled fixtures. The dependency
+mapping unit tests use mocked `get_target_property()` and reset `GLOBAL`
+properties between cases (see `run_test()` in `tests/install/CMakeLists.txt`).
+For new dependency-mapping cases, follow `tests/install/README.md`:
+`run_test()` → set up mock target/links → call the function → `verify_output()`.

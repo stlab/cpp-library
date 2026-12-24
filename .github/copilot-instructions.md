@@ -51,8 +51,15 @@ Never install or bundle CPM-fetched dependency sources as part of the client.
 
 Validate clients with supported source builds and tests. Do not add or run
 client-specific installation or consumption tests, temporary-prefix round trips,
-dependency-install scripts, or package-manager-specific setup. This restriction
-does not change cpp-library's own existing test policy.
+dependency-install scripts, or package-manager-specific setup. CMake is not a
+package manager, and CPM source declarations do not establish the complete
+transitive installation requirements.
+
+This client restriction does not apply to cpp-library's own tests. Add and run
+installation and installed-consumer regressions for toolkit behavior when
+appropriate, using controlled fixtures and independently installed dependencies
+where needed. Do not infer a client's dependency installation procedure from
+its direct CPM dependencies.
 
 `cmake/cpp-library-dependency-provider.cmake` records dependency versions and
 components in `GLOBAL` properties. `cmake/cpp-library-install.cmake` uses this
