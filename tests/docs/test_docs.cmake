@@ -5,7 +5,7 @@ get_filename_component(toolkit_source "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE
 string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef test_id)
 set(test_root "${toolkit_source}/build/docs-${test_id}")
 
-foreach(case default mathjax-disabled mathjax-html-output mathjax-html-extension mathjax-unmatched-format tutorials no-groups extended custom path-overrides layout-brief layout-override layout-review layout-review-all
+foreach(case default mathjax-disabled mathjax-html-output mathjax-html-extension mathjax-unmatched-format mathjax-lowercase-svg mathjax-lowercase-chtml tutorials no-groups extended custom path-overrides layout-brief layout-override layout-review layout-review-all
     invalid-layout missing-input malformed-option
     malformed-terminal-continuation-option malformed-continuation-option multiline-option
     missing-input-value missing-option-value)
@@ -36,7 +36,7 @@ foreach(case default mathjax-disabled mathjax-html-output mathjax-html-extension
         endif()
         execute_process(COMMAND "${CMAKE_COMMAND}" --build "${binary}" --target docs
             RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err)
-        if(case STREQUAL "mathjax-unmatched-format")
+        if(case STREQUAL "mathjax-unmatched-format" OR case STREQUAL "mathjax-lowercase-chtml")
             set(expected "pinned jsDelivr entry script is not SVG")
             if(result EQUAL 0 OR NOT "${out}\n${err}" MATCHES "${expected}")
                 message(FATAL_ERROR "${case}: Unsupported pinned CDN format did not fail safely:\n${out}\n${err}")
@@ -74,9 +74,6 @@ foreach(case default mathjax-disabled mathjax-html-output mathjax-html-extension
             set(page_extension ".xhtml")
         endif()
         set(index_file "${html_dir}/index${page_extension}")
-        if(case STREQUAL "mathjax-html-extension")
-            set(index_file "${html_dir}/index.xhtml")
-        endif()
         file(READ "${index_file}" index)
         if(case STREQUAL "default")
             file(READ "${binary}/Doxyfile" doxyfile)
@@ -120,6 +117,12 @@ foreach(case default mathjax-disabled mathjax-html-output mathjax-html-extension
                 OR NOT formula_page MATCHES "crossorigin=\"anonymous\"")
                 message(FATAL_ERROR "HTML_FILE_EXTENSION override did not receive the MathJax SRI attributes")
             endif()
+        elseif(case STREQUAL "mathjax-lowercase-svg")
+            file(READ "${binary}/html/formulas.html" formula_page)
+            if(NOT formula_page MATCHES "integrity=\"sha384-[^\"]+\""
+                OR NOT formula_page MATCHES "crossorigin=\"anonymous\"")
+                message(FATAL_ERROR "Lower-case SVG format did not receive the MathJax SRI attributes")
+            endif()
         elseif(case STREQUAL "mathjax-disabled")
             if(index MATCHES "MathJax-script" OR index MATCHES "cdn\\.jsdelivr\\.net/npm/mathjax")
                 message(FATAL_ERROR "DOCS_OPTIONS did not disable MathJax")
@@ -128,6 +131,7 @@ foreach(case default mathjax-disabled mathjax-html-output mathjax-html-extension
         if(case STREQUAL "default" OR case STREQUAL "tutorials" OR case STREQUAL "no-groups"
             OR case STREQUAL "mathjax-disabled" OR case STREQUAL "mathjax-html-output"
             OR case STREQUAL "mathjax-html-extension"
+            OR case STREQUAL "mathjax-lowercase-svg"
             OR case STREQUAL "path-overrides"
             OR case MATCHES "^layout-")
             string(FIND "${index}" "Documentation fixture" brief)

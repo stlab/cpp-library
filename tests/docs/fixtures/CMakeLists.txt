@@ -15,7 +15,7 @@ function(CPMAddPackage)
 endfunction()
 
 set(docs_args)
-if(CASE STREQUAL "default")
+if(CASE STREQUAL "default" OR CASE STREQUAL "mathjax-lowercase-svg")
     list(APPEND docs_args DOCS_INPUTS "formulas.dox")
 elseif(CASE STREQUAL "tutorials")
     list(APPEND docs_args DOCS_INPUTS "tutorials")
@@ -40,6 +40,14 @@ elseif(CASE STREQUAL "mathjax-html-extension")
             "HTML_FILE_EXTENSION = .xhtml")
 elseif(CASE STREQUAL "mathjax-unmatched-format")
     list(APPEND docs_args DOCS_OPTIONS "MATHJAX_FORMAT = chtml")
+elseif(CASE STREQUAL "mathjax-lowercase-svg")
+    list(APPEND docs_args DOCS_OPTIONS "MATHJAX_FORMAT = svg")
+elseif(CASE STREQUAL "mathjax-lowercase-chtml")
+    list(APPEND docs_args DOCS_INPUTS "formulas.dox"
+        DOCS_OPTIONS
+        "USE_MATHJAX = yes"
+        "MATHJAX_FORMAT = chtml"
+        "MATHJAX_RELPATH = https://cdn.jsdelivr.net/npm/mathjax@3.2.2/")
 endif()
 if(CASE STREQUAL "layout-brief")
     list(APPEND docs_args DOCS_OPTIONS "REPEAT_BRIEF = NO")

@@ -58,13 +58,17 @@ set(_cpp_library_mathjax_script "src=\"${_cpp_library_mathjax_url}/es5/tex-svg.j
 set(_cpp_library_mathjax_integrated_script
     "${_cpp_library_mathjax_script} integrity=\"${_cpp_library_mathjax_integrity}\" crossorigin=\"anonymous\"")
 
+string(TOUPPER "${use_mathjax}" _cpp_library_use_mathjax_upper)
+string(TOUPPER "${mathjax_format}" _cpp_library_mathjax_format_upper)
+string(REGEX REPLACE "/+$" "" mathjax_relpath "${mathjax_relpath}")
+
 set(_cpp_library_mathjax_pinned false)
-if(use_mathjax STREQUAL "YES"
+if(_cpp_library_use_mathjax_upper MATCHES "^(YES|TRUE|1)$"
     AND mathjax_relpath STREQUAL "${_cpp_library_mathjax_url}")
     set(_cpp_library_mathjax_pinned true)
 endif()
 if(_cpp_library_mathjax_pinned
-    AND NOT mathjax_format STREQUAL "SVG")
+    AND NOT _cpp_library_mathjax_format_upper STREQUAL "SVG")
     message(FATAL_ERROR
         "cpp-library-mathjax: pinned jsDelivr entry script is not SVG; "
         "SRI is defined for the pinned SVG script only")
@@ -92,10 +96,6 @@ foreach(_cpp_library_html_file IN LISTS _cpp_library_html_files)
     endif()
 endforeach()
 if(_cpp_library_mathjax_pinned
-    AND NOT mathjax_format STREQUAL "SVG")
-    message(FATAL_ERROR
-        "cpp-library-mathjax: pinned jsDelivr entry script is not SVG")
-elseif(_cpp_library_mathjax_pinned
     AND _cpp_library_patched_file_count EQUAL 0)
     message(FATAL_ERROR
         "cpp-library-mathjax: pinned jsDelivr entry script was not found in generated HTML")

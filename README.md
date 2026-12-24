@@ -709,7 +709,9 @@ loaded from jsDelivr. The `docs` target applies Subresource Integrity and
 script; MathJax 3 may load TeX extensions or accessibility assets dynamically
 afterward, and those later requests have separate network behavior and are not
 covered by this entry-script hash. Building the documentation does not download
-MathJax, but readers need access to the CDN to render formulas.
+MathJax, but readers need access to the CDN to render formulas. The pinned CDN
+configuration supports only `MATHJAX_FORMAT = SVG`; keeping the pinned
+`MATHJAX_RELPATH` with another format fails the `docs` build.
 For offline use, host a verified MathJax 3.2.2 distribution alongside the HTML
 and set `MATHJAX_RELPATH` through `DOCS_OPTIONS` to its location relative to the
 HTML output directory. This local path replaces the CDN entry script and does not
