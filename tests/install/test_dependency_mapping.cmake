@@ -17,7 +17,7 @@ set_property(GLOBAL PROPERTY _CPP_LIBRARY_PROVIDER_INSTALLED TRUE)
 set_property(GLOBAL PROPERTY "_CPP_LIBRARY_TRACKED_DEP_Boost" "Boost 1.75.0")
 mock_target_links(test2_target "Boost::filesystem")
 _cpp_library_generate_dependencies(RESULT test2_target "mylib")
-verify_output("${RESULT}" "find_dependency(Boost 1.75.0)" "Test 2")
+verify_output("${RESULT}" "find_dependency(Boost 1.75.0 COMPONENTS filesystem)" "Test 2")
 
 # Test 3: Internal cpp-library dependency (tracked)
 run_test("Internal cpp-library dependency")
