@@ -23,7 +23,9 @@ endif()
 
 if(FIXTURE_SCAN_TEST)
     set(FIXTURE_EXPECT_OWNED_SCAN ON)
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND FIXTURE_ANALYSIS)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
+            CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 14.0 AND
+            CMAKE_VERSION VERSION_GREATER_EQUAL 3.28 AND FIXTURE_ANALYSIS)
         set(FIXTURE_EXPECT_OWNED_SCAN OFF)
     endif()
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/compiler-id.txt" "${CMAKE_CXX_COMPILER_ID}")
@@ -62,7 +64,9 @@ if(FIXTURE_SCAN_TEST)
         if(index_target)
             get_property(index_lint TARGET "${index_target}" PROPERTY CXX_CLANG_TIDY)
             get_property(index_scan TARGET "${index_target}" PROPERTY CXX_SCAN_FOR_MODULES)
-            if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND index_lint)
+            if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
+                    CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 14.0 AND
+                    CMAKE_VERSION VERSION_GREATER_EQUAL 3.28 AND index_lint)
                 if(index_scan)
                     message(FATAL_ERROR "clangd header target still scans modules under GCC clang-tidy")
                 endif()

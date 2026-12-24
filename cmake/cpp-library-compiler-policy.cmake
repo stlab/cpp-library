@@ -11,8 +11,9 @@ function(_cpp_library_check_gcc_tidy_modules target)
     if(modules OR interface_modules)
         message(FATAL_ERROR
             "cpp-library: GCC clang-tidy cannot analyze target '${target}' with CXX_MODULES file sets. "
-            "Tracked by https://github.com/llvm/llvm-project/issues/108455; "
-            "use a build without clang-tidy until supported GCC/CMake/clang-tidy combinations pass with module scanning enabled.")
+            "CMake passes GCC-specific per-target module arguments that clang-tidy cannot ignore. "
+            "Use a build without CPP_LIBRARY_CXX_CLANG_TIDY and CMAKE_CXX_CLANG_TIDY "
+            "until supported GCC/CMake/clang-tidy combinations pass with module scanning enabled.")
     endif()
 endfunction()
 
@@ -20,16 +21,17 @@ endfunction()
 function(_cpp_library_apply_gcc_tidy_scan_policy target)
     get_property(command TARGET "${target}" PROPERTY CXX_CLANG_TIDY)
     get_target_property(type "${target}" TYPE)
-    if(type STREQUAL "INTERFACE_LIBRARY" AND NOT command)
-        set(command "${CMAKE_CXX_CLANG_TIDY}")
-    endif()
-    if(PROJECT_IS_TOP_LEVEL AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND command AND
+    if(PROJECT_IS_TOP_LEVEL AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
+            CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 14.0 AND
+            CMAKE_VERSION VERSION_GREATER_EQUAL 3.28 AND command AND
             type MATCHES "^(OBJECT_LIBRARY|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|EXECUTABLE)$")
-        # CMake 3.28+ passes GCC module flags to clang-tidy. llvm/llvm-project#108455
-        # is closed, but the per-target -fmodule-mapper=<path> argument still needs a
-        # CMake removal argument and is not covered by clang-tidy's static removed-args
-        # support. Removal criterion: pass tests/setup/test_compiler_policy.cmake with
-        # supported GCC/CMake/clang-tidy versions while module scanning remains ON.
+        # GCC 14+ with CMake 3.28+ passes per-target module arguments to clang-tidy;
+        # clang-tidy 19 and 21 reject -fmodule-mapper=<path>, for example.
+        # Related upstream tracker: https://github.com/llvm/llvm-project/issues/108455
+        # (closed; it does not cover CMake's per-target mapper path).
+        # Removal criterion: remove this helper and prove tests/setup/test_compiler_policy.cmake
+        # passes a GCC 14+/CMake 3.28+/real-clang-tidy build and header analysis with
+        # CMAKE_CXX_SCAN_FOR_MODULES=ON and no target-level scan override.
         set_property(TARGET "${target}" PROPERTY CXX_SCAN_FOR_MODULES OFF)
         cmake_language(EVAL CODE
             "cmake_language(DEFER CALL _cpp_library_check_gcc_tidy_modules [[${target}]])")
