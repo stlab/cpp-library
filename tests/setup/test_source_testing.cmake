@@ -32,6 +32,7 @@ foreach(shared OFF ON)
     run("${CMAKE_COMMAND}" -S "${build}/source" -B "${build}/build" -G Ninja
         "-DTOOLKIT_SOURCE=${toolkit_source}" "-DBUILD_SHARED_LIBS=${shared}"
         "-DFILE_SET_GENERATION=${shared}"
+        "-DCMAKE_UNITY_BUILD=${shared}"
         "-DSHARED_TEST_MAIN=ON"
         "-DFETCHCONTENT_BASE_DIR=${test_root}/dependencies")
     run("${CMAKE_COMMAND}" --build "${build}/build" --target existing sample_in_source_tests)
@@ -47,6 +48,14 @@ foreach(shared OFF ON)
     run("${ctest}" --test-dir "${build}/build" --output-on-failure -R "^existing$")
     if(EXISTS "${build}/source/in-source-executions")
         message(FATAL_ERROR "Public tests executed embedded implementation tests")
+    endif()
+    execute_process(COMMAND "${ctest}" --test-dir "${build}/build" -V
+        -R "^(shared_test|shared_comment|custom_main|included_main|implementation_only)$"
+        RESULT_VARIABLE public_result OUTPUT_VARIABLE public_out ERROR_VARIABLE public_err)
+    string(REGEX MATCHALL "test cases: *1 \\| *1 passed" executed "${public_out}")
+    list(LENGTH executed executed_count)
+    if(NOT public_result EQUAL 0 OR NOT executed_count EQUAL 5)
+        message(FATAL_ERROR "Public doctest assertions did not all execute:\n${public_out}\n${public_err}")
     endif()
     run("${ctest}" --test-dir "${build}/build" --output-on-failure)
     verify_executions("${build}/source")

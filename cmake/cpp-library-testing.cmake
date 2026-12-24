@@ -28,26 +28,18 @@ function(_cpp_library_setup_shared_doctest_main owner)
     set(main_target "${owner}_doctest_main")
     if(NOT TARGET "${main_target}")
         set(main "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}.cpp")
+        set(implementation "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}_implementation.cpp")
         file(CONFIGURE OUTPUT "${main}" CONTENT
-            "#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN\n#include <doctest/doctest.h>\n")
-        add_library("${main_target}" STATIC "${main}")
+            "#include <doctest/doctest.h>\nint main(int argc, char** argv) { return doctest::Context(argc, argv).run(); }\n")
+        file(CONFIGURE OUTPUT "${implementation}" CONTENT
+            "#define DOCTEST_CONFIG_IMPLEMENT\n#include <doctest/doctest.h>\n")
+        add_library("${main_target}" STATIC "${main}" "${implementation}")
+        # Keep archive members separate so custom mains and implementations can replace either one.
+        set_target_properties("${main_target}" PROPERTIES UNITY_BUILD OFF)
         target_link_libraries("${main_target}" PUBLIC doctest::doctest)
         _cpp_library_apply_development_policy("${main_target}" "${owner}")
     endif()
     set(CPP_LIBRARY_SHARED_TEST_MAIN "${main_target}" PARENT_SCOPE)
-endfunction()
-
-# Returns OFF when a test source supplies its own doctest implementation or main.
-function(_cpp_library_test_uses_shared_doctest_main source output)
-    set(eligible ON)
-    if(EXISTS "${source}")
-        file(READ "${source}" contents)
-        if(contents MATCHES "DOCTEST_CONFIG_IMPLEMENT(_WITH_MAIN)?"
-                OR contents MATCHES "[^A-Za-z0-9_]main[ \t]*\\(")
-            set(eligible OFF)
-        endif()
-    endif()
-    set(${output} "${eligible}" PARENT_SCOPE)
 endfunction()
 
 # Copies finalized build requirements without linking the production implementation.

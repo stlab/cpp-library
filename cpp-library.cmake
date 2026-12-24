@@ -141,13 +141,7 @@ function(_cpp_library_setup_executables)
             else()
                 # Regular executable - build and link normally
                 add_executable(${executable_base} "${source_dir}/${executable}")
-                set(shared_main_for_test "")
                 if(shared_test_main)
-                    _cpp_library_test_uses_shared_doctest_main(
-                        "${CMAKE_CURRENT_SOURCE_DIR}/${source_dir}/${executable}"
-                        shared_main_for_test)
-                endif()
-                if(shared_main_for_test)
                     target_link_libraries(${executable_base} PRIVATE ${library_target} "${shared_test_main}")
                 else()
                     target_link_libraries(${executable_base} PRIVATE ${library_target} doctest::doctest)

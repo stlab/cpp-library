@@ -963,12 +963,11 @@ the private `src/` include root. Runtime DLLs are copied beside generated
 executables on Windows.
 
 Set `SHARED_TEST_MAIN ON` to create one `<project>_doctest_main` compiled
-runtime and link eligible ordinary `TESTS` executables and compiled in-source
-runners to it. The option is OFF by default to preserve existing test files
-with their own mains. Sources that define doctest implementation/main macros or
-declare `int main` do not link the shared runtime. Compile-fail tests do not link
-it. The shared runtime supplies only the doctest implementation; assertion
-translation units remain responsible for their own doctest and standard headers.
+runtime and link ordinary `TESTS` executables and compiled in-source runners to
+it. The option is OFF by default. The runtime keeps its main and doctest
+implementation in separate archive objects, so tests can provide either or both
+themselves. Compile-fail tests do not link it. Assertion translation units remain
+responsible for their own doctest and standard headers.
 
 The library implementation and in-source tests have a private `src/` include root.
 Place private headers in `src/private/` and include them as
