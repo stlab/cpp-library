@@ -65,9 +65,9 @@ function(run_case name shared expected_type)
             endif()
         elseif(name STREQUAL "clang_format_cpp23")
             file(READ "${generated_clang_format}" clang_format)
-            if(NOT clang_format MATCHES "Standard: c\\+\\+23")
+            if(NOT clang_format MATCHES "Standard: Latest")
                 set(result 1)
-                set(err "Expected generated clang-format Standard c++23:\n${clang_format}")
+                set(err "Expected generated clang-format Standard Latest:\n${clang_format}")
             endif()
         elseif(name STREQUAL "clang_format_preserved")
             file(READ "${generated_clang_format}" clang_format)
@@ -80,6 +80,23 @@ function(run_case name shared expected_type)
             if(NOT clang_format MATCHES "Standard: c\\+\\+20")
                 set(result 1)
                 set(err "Expected FORCE_INIT to regenerate clang-format Standard c++20:\n${clang_format}")
+            endif()
+        endif()
+        if(name MATCHES "^clang_format_" AND NOT name STREQUAL "clang_format_preserved"
+                AND NOT DEFINED CLANG_FORMAT_EXECUTABLE)
+            find_program(CLANG_FORMAT_EXECUTABLE NAMES clang-format clang-format.exe)
+        endif()
+        if(name MATCHES "^clang_format_" AND NOT name STREQUAL "clang_format_preserved"
+                AND CLANG_FORMAT_EXECUTABLE)
+            execute_process(
+                COMMAND "${CLANG_FORMAT_EXECUTABLE}" --style=file --dump-config
+                WORKING_DIRECTORY "${case_source}"
+                RESULT_VARIABLE clang_format_result
+                OUTPUT_QUIET
+                ERROR_VARIABLE clang_format_error)
+            if(NOT clang_format_result EQUAL 0)
+                set(result 1)
+                set(err "Generated clang-format configuration could not be loaded:\n${clang_format_error}")
             endif()
         endif()
     endif()
