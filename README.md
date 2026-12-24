@@ -66,15 +66,28 @@ behavior in the client:
   defaults.
 - Use existing setup parameters and shared defaults for language standard,
   compiler extensions, licenses, documentation, testing, and installation.
-- Use normal CPM source consumption. Treat installation as a separate explicit
-  requirement. If the pinned revision documents
-  [source-built dependency mapping](#source-built-dependencies), follow that
-  procedure. Otherwise resolve required dependencies from installed packages;
-  do not combine source-fetched dependencies with installation. Downstream
-  consumers still need the dependency packages available to CMake.
+- Use `CPMAddPackage()` and ordinary `target_link_libraries()` calls for source
+  builds. Use automatic `find_dependency()` generation for supported target and
+  package identities; retain explicit mappings only when identification or
+  tracking cannot provide the correct package requirement.
+- Installation remains supported, but dependencies must be installed separately
+  before configuring the client and resolved as installed packages. The client
+  owns the installation methodology and package-manager choice. Treat missing
+  packages as prerequisite failures. Do not enable dependency installation,
+  bundle dependency targets in the client's export, or introduce deferred
+  install-interface expressions or manual mappings to bypass missing packages or
+  export prerequisites. Never install or bundle CPM-fetched dependency sources
+  as part of the client.
 - Reproduce suspected toolkit gaps before recommending a client workaround.
-  Keep reusable packaging fixes and tests in cpp-library, and do not add or run
-  bespoke installed-package consumption tests in client projects.
+  Coding agents should validate clients with supported source builds and tests.
+  Do not add or run client-specific installation or consumption tests,
+  temporary-prefix round trips,
+  dependency-install scripts, or package-manager-specific setup. CMake is not a
+  package manager, and direct CPM declarations do not determine the full
+  transitive installation requirements. Keep reusable packaging fixes and tests
+  in cpp-library. Its own installation and installed-consumer tests are allowed
+  and should use controlled fixtures and independently installed dependencies
+  where needed.
 
 ## Quick Start
 
@@ -254,12 +267,12 @@ Installation is strongly discouraged: an installed package's dependencies might 
 installed or available to a downstream consumer, so its `find_dependency()` calls can fail.
 cpp-library does not automatically install dependencies.
 
-For installation, either resolve dependencies from separately installed packages,
-or explicitly map their external install-interface links as described in
-[source-built dependencies](#source-built-dependencies). The latter lets you build
-against CPM source targets without exporting those targets as part of your package.
-Downstream users still need the dependencies' installed packages.
-Source-only consumption requires no special build/install-interface wrappers.
+For installation, dependencies must be installed separately before configuring
+the library and resolved from those installed packages. The client chooses how to
+install them. Downstream users also need the dependency packages available.
+Do not install or bundle CPM-fetched dependencies with the client, or use
+install-interface expressions and mappings to bypass missing installed packages.
+Source-only consumption uses ordinary target links without special wrappers.
 CMake checks installation exports during configuration/generation, before
 `cmake --install` runs. For source-only builds that do not need installation,
 disable the component's installation option. The generated `default`, `test`,
@@ -288,10 +301,12 @@ package config or dependency closure. See the
 [CPM.cmake documentation](https://github.com/cpm-cmake/CPM.cmake#cpm_use_local_packages).
 
 Generated CI builds and tests from source; it does not test installation.
-If you want installation testing, provide a separate workflow that prepares
-dependencies and installs your package. No installation-specific changes to your
-`CMakeLists.txt` are required. See [Test installation in your own workflow](docs/installation-testing.md)
-for a cel-euclid example with GLM and the CEL packages.
+A maintainer who chooses installation testing can provide a separate workflow
+that prepares dependencies and installs the package. Determine the full dependency
+closure from dependency documentation or a supported package manager; cpp-library
+cannot generate that setup from direct CPM declarations. No installation-specific
+changes to your `CMakeLists.txt` are required. See
+[Test installation in your own workflow](docs/installation-testing.md).
 
 cpp-library generates `cpp-library-test-package.cmake` in your build directory
 for optional artifact checking. It checks that the root package's `Config.cmake`,
@@ -363,8 +378,7 @@ package's files are installed; cpp-library does not discover dependency licenses
 
 Declare public dependencies with ordinary `target_link_libraries()` calls, using
 `INTERFACE` for header-only libraries or `PUBLIC` for compiled libraries.
-For installation against source-built external targets, use the explicit
-[source-built dependency mapping](#source-built-dependencies).
+For installation, resolve dependencies from separately installed packages.
 
 cpp-library automatically generates `find_dependency()` calls in the installed CMake
 package configuration. Build-only links do not generate installed requirements.
@@ -394,10 +408,8 @@ cpp_library_setup(
 CPMAddPackage("gh:stlab/stlab-enum-ops@1.0.0")
 find_package(Boost 1.79 COMPONENTS filesystem)
 
-set(enum_install "$<INSTALL_INTERFACE:$<1:stlab::enum-ops>>")
-cpp_library_map_dependency("${enum_install}" "stlab-enum-ops 1.0.0 CONFIG")
 target_link_libraries(my-library INTERFACE
-    "$<BUILD_INTERFACE:stlab::enum-ops>" "${enum_install}" Boost::filesystem)
+    stlab::enum-ops Boost::filesystem)
 ```
 
 **Non-namespaced targets:** For targets like `opencv_core` where the package name cannot be inferred, add explicit mapping:
@@ -412,62 +424,6 @@ Mappings apply only to libraries declared in the same CMake project, including
 subdirectories that do not call `project()`. They override automatic tracking within
 that project, but do not affect parent, nested, or sibling projects. Declare a mapping
 in each project that needs it.
-
-#### Source-built dependencies
-
-When CPM or `add_subdirectory()` creates an external dependency target in your
-build, a bare public link can make CMake reject your installation export because
-the dependency is outside your export set. Keep the real target in the build
-interface, defer its external installed target name, and map the **exact installed
-link expression**:
-
-```cmake
-# After cpp_library_setup() and dependency acquisition:
-set(dep_install "$<INSTALL_INTERFACE:$<1:Fake::dep>>")
-cpp_library_map_dependency("${dep_install}" "Fake 1.0 COMPONENTS Core CONFIG")
-target_link_libraries(my-library INTERFACE
-    "$<BUILD_INTERFACE:Fake::dep>" "${dep_install}")
-```
-
-Replace `Fake::dep` with the dependency's installed target name and `Fake 1.0
-COMPONENTS Core CONFIG` with its actual package, version, components, and discovery
-mode. The build target can have a different name. Use `PUBLIC` instead of
-`INTERFACE` for a compiled library.
-
-The nested `$<1:...>` preserves the external name without making CMake require the
-source target in your export set. A plain `$<INSTALL_INTERFACE:Fake::dep>` still
-resolves the local target and does not solve that export error. A target-name
-mapping alone does not match a generator-expression link.
-
-Mappings describe one complete link-list entry and one package requirement.
-For several packages, use separate mapped link entries; do not put a
-semicolon-separated target list inside one mapped expression. Declare every
-installed requirement explicitly. Unmapped generator expressions retain their
-existing exclusion from dependency generation; they are not automatically
-verified or interpreted.
-
-CMake preserves conditions in the installed link interface. Map each conditional
-entry to its package requirement, for example:
-
-```cmake
-set(dep_install "$<INSTALL_INTERFACE:$<$<CONFIG:Debug>:Fake::dep>>")
-cpp_library_map_dependency("${dep_install}" "Fake 1.0 COMPONENTS Core CONFIG")
-target_link_libraries(my-library INTERFACE
-    "$<BUILD_INTERFACE:Fake::dep>" "${dep_install}")
-```
-
-The generated config always includes the mapped requirement, even if the
-producer's configuration does not activate the link. This conservative union
-also covers consumer-time target-property conditions; cpp-library does not
-evaluate them during configuration. Component mappings for the same package,
-version, and discovery arguments merge as usual. An unused mapping adds no
-requirement. Do not map build-only entries unless you intend to declare an
-installed requirement.
-
-After installation, confirm that your package's `Config.cmake` contains the
-mapped `find_dependency()` calls and its `Targets.cmake` retains external target
-names and conditions, not local build targets or source paths. Dependency packages
-are not bundled or installed automatically.
 
 ### Updating cpp-library
 
@@ -606,6 +562,7 @@ cpp_library_setup(
     [REQUIRES_CPP_VERSION 17|20|23] # C++ version (default: 20)
     [ENABLE_THREADS ON|OFF]        # Transitive thread requirements (default: ON)
     [TEST_TIMEOUT seconds]         # Per-test timeout in seconds (default: 120)
+    [SHARED_TEST_MAIN ON|OFF]      # Shared doctest runtime for ordinary tests (default: OFF)
     [INSTALL_OPTION option_name]   # Independent installation control (default: uppercase NAMESPACE_INSTALL)
     [LICENSE_FILES file_list]      # Additional project-relative or absolute license/notice files
 )
@@ -703,6 +660,21 @@ future toolkit-template changes. Prefer the shared template with only the
 project-specific deltas above. Documentation is configured only for top-level
 projects with `BUILD_DOCS` enabled.
 
+The shared template renders formulas with the pinned MathJax 3.2.2 distribution
+loaded from jsDelivr. The `docs` target applies Subresource Integrity and
+`crossorigin="anonymous"` to the pinned entry script. SRI covers that entry
+script; MathJax 3 may load TeX extensions or accessibility assets dynamically
+afterward, and those later requests have separate network behavior and are not
+covered by this entry-script hash. Building the documentation does not download
+MathJax, but readers need access to the CDN to render formulas. The pinned CDN
+configuration supports only `MATHJAX_FORMAT = SVG`; keeping the pinned
+`MATHJAX_RELPATH` with another format fails the `docs` build.
+For offline use, host a verified MathJax 3.2.2 distribution alongside the HTML
+and set `MATHJAX_RELPATH` through `DOCS_OPTIONS` to its location relative to the
+HTML output directory. This local path replaces the CDN entry script and does not
+apply the jsDelivr integrity hash. You can instead set `USE_MATHJAX = NO`; Doxygen
+then needs a LaTeX toolchain to generate formula images.
+
 The shared template uses the stlab-derived `templates/DoxygenLayout.xml` for
 tutorial-first navigation: **Tutorials** contains the main page and authored
 guides, grouped APIs appear under **Reference**, and namespace, class, file,
@@ -753,6 +725,29 @@ DOCS_OPTIONS
 
 A project's custom `docs/Doxyfile` retains its own layout configuration; the shared
 layout is not appended to or imposed on that override.
+
+### `cpp_library_apply_development_policy`
+
+Apply the toolkit's development policy to targets you create after
+`cpp_library_setup()`. `OWNER` names the library target created by setup;
+`TARGET` names an existing compiled library or executable target.
+
+```cmake
+add_library(test-support STATIC tests/support.cpp)
+target_link_libraries(test-support PRIVATE mylib::my-library)
+cpp_library_apply_development_policy(TARGET test-support OWNER my-library)
+
+add_executable(custom-test tests/main.cpp)
+target_link_libraries(custom-test PRIVATE test-support)
+cpp_library_apply_development_policy(TARGET custom-test OWNER my-library)
+cpp_library_copy_runtime_dlls(custom-test)
+```
+
+The helper adds strict warning flags privately for C++ sources and copies the
+owner's effective toolkit clang-tidy command to the target when enabled. It
+doesn't alter source files, include directories, or unrelated targets. Call it
+for each target that needs the policy; it doesn't propagate through links.
+Toolkit-created tests and examples already receive this policy.
 
 ### `cpp_library_copy_runtime_dlls`
 
@@ -817,10 +812,22 @@ target_link_libraries(my-target INTERFACE opencv_core)
 ```
 
 Namespaced targets like `Qt6::Core` and `Boost::filesystem` are tracked automatically.
+For Boost, linked library targets contribute their component names, including
+header-only libraries such as `Boost::asio`; `Boost::headers` and `Boost::boost`
+are umbrella targets rather than components. For other packages, component
+inference requires a tracked `find_package()` call with components or a true
+`<Package>_<component>_FOUND` variable. Header pseudo-targets are excluded
+unless identified as components. Use a mapping when a package's target names
+don't match its component names.
 Exact expression mappings take precedence over expression exclusion and contribute
-their requirements without evaluating conditions. See
-[source-built dependencies](#source-built-dependencies) for the install-interface
-pattern and its boundaries.
+their requirements without evaluating conditions. Each mapping covers one complete
+link-list entry and one package requirement; map entries separately rather than
+combining targets in one expression. Unmapped expressions are excluded from
+dependency generation. The generated config includes a mapped requirement even
+when its link condition is false, and an unused mapping adds no requirement.
+Mappings for the same package, version, and discovery arguments merge components.
+Do not use mappings or deferred install-interface expressions to bypass missing
+installed dependencies or export prerequisites.
 
 ### Path Conventions
 
@@ -961,6 +968,13 @@ receive private implementation settings, the testing configuration header, or
 the private `src/` include root. Runtime DLLs are copied beside generated
 executables on Windows.
 
+Set `SHARED_TEST_MAIN ON` to create one `<project>_doctest_main` compiled
+runtime and link ordinary `TESTS` executables and compiled in-source runners to
+it. The option is OFF by default. The runtime keeps its main and doctest
+implementation in separate archive objects, so tests can provide either or both
+themselves. Compile-fail tests do not link it. Assertion translation units remain
+responsible for their own doctest and standard headers.
+
 The library implementation and in-source tests have a private `src/` include root.
 Place private headers in `src/private/` and include them as
 `#include "private/header.hpp"`. This path isn't added to the production
@@ -992,7 +1006,8 @@ The generated `clang-tidy` preset sets `CPP_LIBRARY_CXX_CLANG_TIDY`, a CMake
 command list. It analyzes the top-level library's sources, generated tests,
 examples, in-source runners, and independent public-header checks. It doesn't
 select fetched libraries or unrelated targets for analysis, and it preserves
-their explicit lint settings. A lint failure fails the build.
+their explicit lint settings. The preset promotes clang-tidy warnings to errors,
+so diagnostics fail the build.
 
 Public-header analysis requires a single-configuration Ninja or Makefile
 generator; the supplied preset uses Ninja. It reuses CMake's native verification
@@ -1003,13 +1018,17 @@ Header linting exports compilation metadata for generation-time verification
 targets, even when `CMAKE_EXPORT_COMPILE_COMMANDS` is off. It leaves that cache
 entry and existing targets' export settings unchanged.
 
-To customize the command and its arguments, configure and build with:
+To run a local fix-it build without promoting clang-tidy warnings to errors,
+override the command and build:
 
 ```bash
 cmake --preset clang-tidy \
-  "-DCPP_LIBRARY_CXX_CLANG_TIDY=clang-tidy;--warnings-as-errors=*"
+  "-DCPP_LIBRARY_CXX_CLANG_TIDY=clang-tidy;--fix"
 cmake --build --preset clang-tidy
 ```
+
+Reconfigure without the override to restore the preset's error policy. This
+override doesn't change compiler warnings or any project's `.clang-tidy` policy.
 
 For an existing custom lint preset, replace `CMAKE_CXX_CLANG_TIDY` with
 `CPP_LIBRARY_CXX_CLANG_TIDY`. To regenerate supplied templates, use

@@ -35,6 +35,33 @@ initialization separate from test-target selection: use `BUILD_TESTING` and the
 toolkit's top-level development logic to control test builds. Other uses of
 `PROJECT_IS_TOP_LEVEL`, such as installation defaults, are unaffected.
 
+When setting up or migrating a client, use `CPMAddPackage()` and ordinary
+`target_link_libraries()` calls for source builds. Let cpp-library generate
+`find_dependency()` calls for supported target and package identities; use
+explicit mappings only when automatic identification or tracking cannot provide
+the correct package requirement.
+
+Installation remains supported, but requires dependencies to be installed
+separately before configuring the client and resolved as installed packages.
+The client owns their installation methodology and package-manager choice.
+Missing packages are prerequisite failures, not a reason to enable dependency
+installation, bundle dependency targets in the client's export, or add deferred
+install-interface expressions or manual mappings to bypass export requirements.
+Never install or bundle CPM-fetched dependency sources as part of the client.
+
+When working on a client, coding agents should validate supported source builds
+and tests. Do not add or run client-specific installation or consumption tests,
+temporary-prefix round trips, dependency-install scripts, or
+package-manager-specific setup. CMake is not a
+package manager, and CPM source declarations do not establish the complete
+transitive installation requirements.
+
+This client restriction does not apply to cpp-library's own tests. Add and run
+installation and installed-consumer regressions for toolkit behavior when
+appropriate, using controlled fixtures and independently installed dependencies
+where needed. Do not infer a client's dependency installation procedure from
+its direct CPM dependencies.
+
 `cmake/cpp-library-dependency-provider.cmake` records dependency versions and
 components in `GLOBAL` properties. `cmake/cpp-library-install.cmake` uses this
 state and target link interfaces to generate installed `find_dependency()` calls.

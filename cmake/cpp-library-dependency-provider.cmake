@@ -62,7 +62,7 @@ endfunction()
 # For QUIET packages, defers verification until after find_package() completes
 function(_cpp_library_track_find_package package_name)
     # Parse find_package arguments
-    set(options QUIET REQUIRED NO_MODULE CONFIG)
+    set(options QUIET REQUIRED NO_MODULE CONFIG EXACT)
     set(oneValueArgs)
     set(multiValueArgs COMPONENTS OPTIONAL_COMPONENTS)
     
@@ -84,6 +84,9 @@ function(_cpp_library_track_find_package package_name)
     if(VERSION)
         string(APPEND FIND_DEP_CALL " ${VERSION}")
     endif()
+    if(FP_EXACT)
+        string(APPEND FIND_DEP_CALL " EXACT")
+    endif()
     
     # Add components if present
     if(FP_COMPONENTS)
@@ -97,13 +100,28 @@ function(_cpp_library_track_find_package package_name)
     endif()
     
     # Add other flags
-    if(FP_CONFIG OR FP_NO_MODULE)
+    if(FP_CONFIG)
         string(APPEND FIND_DEP_CALL " CONFIG")
+    elseif(FP_NO_MODULE)
+        string(APPEND FIND_DEP_CALL " NO_MODULE")
     endif()
     
     # Check if this package was already tracked and merge components if needed
     get_property(EXISTING_CALL GLOBAL PROPERTY "_CPP_LIBRARY_TRACKED_DEP_${package_name}")
     if(EXISTING_CALL)
+        set(EXISTING_VERSION "")
+        if(EXISTING_CALL MATCHES "^${package_name} ([0-9][^ ]*)")
+            set(EXISTING_VERSION "${CMAKE_MATCH_1}")
+        endif()
+        set(MERGED_VERSION "${EXISTING_VERSION}")
+        if(VERSION)
+            if(NOT MERGED_VERSION OR MERGED_VERSION STREQUAL "0")
+                set(MERGED_VERSION "${VERSION}")
+            elseif(VERSION AND MERGED_VERSION VERSION_LESS VERSION)
+                set(MERGED_VERSION "${VERSION}")
+            endif()
+        endif()
+
         # Parse existing components (match until ) or OPTIONAL_COMPONENTS)
         set(EXISTING_COMPONENTS "")
         if(EXISTING_CALL MATCHES "COMPONENTS +([^ )]+( +[^ )]+)*)")
@@ -124,46 +142,43 @@ function(_cpp_library_track_find_package package_name)
                 list(APPEND MERGED_COMPONENTS "${comp}")
             endif()
         endforeach()
-        
-        # Rebuild FIND_DEP_CALL with merged components if we have any
-        if(MERGED_COMPONENTS)
-            # Extract base call (package name, version, and flags without components)
-            string(REGEX REPLACE " COMPONENTS.*$" "" BASE_CALL "${EXISTING_CALL}")
-            string(REGEX REPLACE " OPTIONAL_COMPONENTS.*$" "" BASE_CALL "${BASE_CALL}")
-            
-            set(FIND_DEP_CALL "${BASE_CALL}")
-            list(JOIN MERGED_COMPONENTS " " MERGED_COMPONENTS_STR)
-            string(APPEND FIND_DEP_CALL " COMPONENTS ${MERGED_COMPONENTS_STR}")
-            
-            message(DEBUG "cpp-library: Merged find_package(${package_name}) components: ${MERGED_COMPONENTS_STR}")
+
+        set(MERGED_EXACT FALSE)
+        if(EXISTING_CALL MATCHES "(^| )EXACT( |$)" OR FP_EXACT)
+            set(MERGED_EXACT TRUE)
         endif()
-        
-        # Preserve OPTIONAL_COMPONENTS if present in either old or new
-        # This must be done outside the MERGED_COMPONENTS block to handle cases
-        # where there are no regular COMPONENTS but OPTIONAL_COMPONENTS exist
+
         set(OPT_COMPONENTS ${FP_OPTIONAL_COMPONENTS})
         if(EXISTING_CALL MATCHES "OPTIONAL_COMPONENTS +([^ ]+( +[^ ]+)*)")
             string(REGEX REPLACE " +" ";" EXISTING_OPT "${CMAKE_MATCH_1}")
+            string(REGEX REPLACE " +(CONFIG|NO_MODULE|REQUIRED).*" "" EXISTING_OPT "${EXISTING_OPT}")
             foreach(comp IN LISTS EXISTING_OPT)
                 if(NOT comp IN_LIST OPT_COMPONENTS)
                     list(APPEND OPT_COMPONENTS "${comp}")
                 endif()
             endforeach()
         endif()
+
+        set(FIND_DEP_CALL "${package_name}")
+        if(MERGED_VERSION)
+            string(APPEND FIND_DEP_CALL " ${MERGED_VERSION}")
+        endif()
+        if(MERGED_EXACT)
+            string(APPEND FIND_DEP_CALL " EXACT")
+        endif()
+        if(MERGED_COMPONENTS)
+            list(JOIN MERGED_COMPONENTS " " MERGED_COMPONENTS_STR)
+            string(APPEND FIND_DEP_CALL " COMPONENTS ${MERGED_COMPONENTS_STR}")
+            message(DEBUG "cpp-library: Merged find_package(${package_name}) components: ${MERGED_COMPONENTS_STR}")
+        endif()
         if(OPT_COMPONENTS)
-            # Remove existing OPTIONAL_COMPONENTS to avoid duplication
-            string(REGEX REPLACE " OPTIONAL_COMPONENTS.*$" "" FIND_DEP_CALL "${FIND_DEP_CALL}")
             list(JOIN OPT_COMPONENTS " " OPT_COMPONENTS_STR)
             string(APPEND FIND_DEP_CALL " OPTIONAL_COMPONENTS ${OPT_COMPONENTS_STR}")
         endif()
-        
-        # Preserve CONFIG flag if present in either old or new call
-        # This must be done outside the MERGED_COMPONENTS block to handle cases
-        # where neither call has COMPONENTS but one has CONFIG
-        if(EXISTING_CALL MATCHES "CONFIG" OR FP_CONFIG OR FP_NO_MODULE)
-            if(NOT FIND_DEP_CALL MATCHES "CONFIG")
-                string(APPEND FIND_DEP_CALL " CONFIG")
-            endif()
+        if(EXISTING_CALL MATCHES "NO_MODULE" OR FP_NO_MODULE)
+            string(APPEND FIND_DEP_CALL " NO_MODULE")
+        elseif(EXISTING_CALL MATCHES "CONFIG" OR FP_CONFIG)
+            string(APPEND FIND_DEP_CALL " CONFIG")
         endif()
     endif()
     

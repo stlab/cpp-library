@@ -32,6 +32,9 @@ jobs:
       - name: Run target type tests
         run: cmake -P tests/setup/test_target_type.cmake
 
+      - name: Run generated gitignore tests
+        run: cmake -P tests/setup/test_gitignore.cmake
+
       - name: Run independent public header compilation tests
         run: cmake -P tests/setup/test_header_checks.cmake
 
@@ -151,6 +154,8 @@ jobs:
             Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Verify target-scoped compiler policies
         run: cmake -P tests/setup/test_compiler_policy.cmake
+      - name: Verify custom target development policies
+        run: cmake -P tests/setup/test_custom_development_policy.cmake
 
   clangd:
     name: clangd (${{ matrix.os }})

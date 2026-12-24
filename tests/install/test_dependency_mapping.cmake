@@ -17,7 +17,36 @@ set_property(GLOBAL PROPERTY _CPP_LIBRARY_PROVIDER_INSTALLED TRUE)
 set_property(GLOBAL PROPERTY "_CPP_LIBRARY_TRACKED_DEP_Boost" "Boost 1.75.0")
 mock_target_links(test2_target "Boost::filesystem")
 _cpp_library_generate_dependencies(RESULT test2_target "mylib")
-verify_output("${RESULT}" "find_dependency(Boost 1.75.0)" "Test 2")
+verify_output("${RESULT}" "find_dependency(Boost 1.75.0 COMPONENTS filesystem)" "Test 2")
+
+run_test("CPM Boost ordinary linked components")
+set_property(GLOBAL PROPERTY _CPP_LIBRARY_TRACKED_DEP_Boost "")
+set(CPM_PACKAGES Boost)
+set(CPM_PACKAGE_Boost_VERSION "1.93.0")
+set(BOOST_INCLUDE_LIBRARIES "system;date_time;unrelated")
+mock_target_links(boost_mapping "Boost::system" "Boost::date_time" "Boost::system")
+_cpp_library_generate_dependencies(RESULT boost_mapping "mylib")
+verify_output("${RESULT}" "find_dependency(Boost 1.93.0 COMPONENTS system date_time)"
+    "Ordinary Boost links infer components without broad package selection variables")
+
+run_test("Boost pseudo and utility targets are not components")
+set_property(GLOBAL PROPERTY _CPP_LIBRARY_TRACKED_DEP_Boost "")
+set(CPM_PACKAGES Boost)
+set(CPM_PACKAGE_Boost_VERSION "1.93.0")
+mock_target_links(boost_pseudo "Boost::headers" "Boost::boost" "Boost::disable_autolinking")
+_cpp_library_generate_dependencies(RESULT boost_pseudo "mylib")
+verify_output("${RESULT}" "find_dependency(Boost 1.93.0)"
+    "Boost umbrella and utility targets do not become components")
+
+run_test("Non-Boost component metadata confirms target suffix")
+set_property(GLOBAL PROPERTY _CPP_LIBRARY_TRACKED_DEP_Qt6 "")
+set_property(GLOBAL PROPERTY "_CPP_LIBRARY_TRACKED_DEP_Qt6" "Qt6 6.5.0 CONFIG COMPONENTS Core")
+set(Qt6_Widgets_FOUND TRUE)
+mock_target_links(qt_mapping "Qt6::Core" "Qt6::Widgets")
+_cpp_library_generate_dependencies(RESULT qt_mapping "mylib")
+verify_output("${RESULT}" "find_dependency(Qt6 6.5.0 COMPONENTS Core Widgets CONFIG)"
+    "Non-Boost package components merge only when its metadata confirms them")
+unset(Qt6_Widgets_FOUND)
 
 # Test 3: Internal cpp-library dependency (tracked)
 run_test("Internal cpp-library dependency")

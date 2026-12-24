@@ -1,4 +1,5 @@
-# Copy into cel-euclid's .github/workflows/install.yml.
+# Project-specific illustration: verify all transitive dependency requirements
+# and installation procedures before adapting this workflow.
 name: Test installation
 
 on:

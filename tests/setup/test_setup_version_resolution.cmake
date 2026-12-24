@@ -99,4 +99,33 @@ endif()
 
 message(STATUS "✓ setup.cmake generated a valid cpp-library version reference")
 
+set(GENERATED_GITIGNORE "${TEST_ROOT_DIR}/${TEST_PROJECT_NAME}/.gitignore")
+if(NOT EXISTS "${GENERATED_GITIGNORE}")
+    message(FATAL_ERROR "setup.cmake did not generate .gitignore")
+endif()
+file(READ "${GENERATED_GITIGNORE}" GENERATED_GITIGNORE_CONTENT)
+string(REPLACE "\r\n" "\n" GENERATED_GITIGNORE_CONTENT "${GENERATED_GITIGNORE_CONTENT}")
+foreach(rule IN ITEMS ".worktrees/" ".claude/worktrees/")
+    string(FIND "\n${GENERATED_GITIGNORE_CONTENT}" "\n${rule}\n" rule_position)
+    if(rule_position EQUAL -1)
+        message(FATAL_ERROR "Standalone setup.cmake .gitignore is missing ${rule}")
+    endif()
+endforeach()
+foreach(worktree_path IN ITEMS ".worktrees/example/file.txt" ".claude/worktrees/example/file.txt")
+    get_filename_component(worktree_dir "${TEST_ROOT_DIR}/${TEST_PROJECT_NAME}/${worktree_path}" DIRECTORY)
+    file(MAKE_DIRECTORY "${worktree_dir}")
+    file(WRITE "${TEST_ROOT_DIR}/${TEST_PROJECT_NAME}/${worktree_path}" "fixture\n")
+    execute_process(
+        COMMAND git -C "${TEST_ROOT_DIR}/${TEST_PROJECT_NAME}" check-ignore --no-index -v
+            "${worktree_path}"
+        RESULT_VARIABLE IGNORE_RESULT
+        OUTPUT_VARIABLE IGNORE_OUTPUT
+        ERROR_VARIABLE IGNORE_ERROR
+    )
+    if(NOT IGNORE_RESULT EQUAL 0 OR NOT IGNORE_OUTPUT MATCHES "[.]gitignore:[0-9]+:")
+        message(FATAL_ERROR "Standalone setup.cmake did not ignore a worktree file:\n${IGNORE_OUTPUT}\n${IGNORE_ERROR}")
+    endif()
+endforeach()
+message(STATUS "✓ setup.cmake generated a .gitignore that ignores worktrees")
+
 file(REMOVE_RECURSE "${TEST_ROOT_DIR}")

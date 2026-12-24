@@ -26,12 +26,27 @@ if(HEADER_ONLY)
     set(source_args)
 endif()
 set(test_args TESTS existing.cpp rejected_fail.cpp EXAMPLES example.cpp)
+set(shared_args)
+if(SHARED_TEST_MAIN)
+    file(WRITE "${CMAKE_CURRENT_SOURCE_DIR}/tests/shared_test.cpp"
+"#include <fixture/api.hpp>\n"
+"#include <doctest/doctest.h>\n"
+"\n"
+"TEST_CASE(\"shared doctest runtime\") {\n"
+"    CHECK(public_value() == 42);\n"
+"}\n")
+    set(test_args TESTS existing.cpp rejected_fail.cpp shared_test.cpp shared_comment.cpp
+        custom_main.cpp included_main.cpp implementation_only.cpp EXAMPLES example.cpp)
+endif()
+if(DEFINED SHARED_TEST_MAIN)
+    set(shared_args SHARED_TEST_MAIN "${SHARED_TEST_MAIN}")
+endif()
 if(SOURCE_ONLY)
     set(test_args)
 endif()
 cpp_library_setup(DESCRIPTION "Public and in-source testing" NAMESPACE fixture
     HEADERS api.hpp REQUIRES_CPP_VERSION "${CMAKE_CXX_STANDARD}" ${source_args}
-    ${test_args})
+    ${test_args} ${shared_args})
 
 foreach(test_target existing rejected_fail)
     if(TARGET "${test_target}")
@@ -41,6 +56,23 @@ foreach(test_target existing rejected_fail)
         endif()
     endif()
 endforeach()
+if(SHARED_TEST_MAIN)
+    if(NOT TARGET sample_doctest_main)
+        message(FATAL_ERROR "Shared doctest main target was not created")
+    endif()
+    get_target_property(fail_links rejected_fail LINK_LIBRARIES)
+    if("sample_doctest_main" IN_LIST fail_links)
+        message(FATAL_ERROR "Compile-fail target unexpectedly received the shared doctest main")
+    endif()
+    foreach(test_target shared_test shared_comment custom_main included_main implementation_only)
+        get_target_property(links "${test_target}" LINK_LIBRARIES)
+        if(NOT "sample_doctest_main" IN_LIST links OR NOT "fixture::sample" IN_LIST links)
+            message(FATAL_ERROR "Public test ${test_target} has unexpected links: ${links}")
+        endif()
+    endforeach()
+elseif(TARGET sample_doctest_main)
+    message(FATAL_ERROR "Shared doctest runtime was enabled without opting in")
+endif()
 if(TARGET existing AND BUILD_SHARED_LIBS AND NOT HEADER_ONLY)
     target_compile_definitions(existing PRIVATE EXPECT_SHARED)
 endif()
