@@ -1002,6 +1002,13 @@ doesn't apply to C or clang-cl.
 
 #### Target-scoped clang-tidy
 
+For top-level projects, cpp-library creates `.clang-tidy` if it doesn't exist.
+It enables `clang-diagnostic-*`, `clang-analyzer-*`, `bugprone-*`, `cert-*`,
+`misc-include-cleaner`, `modernize-*`, and `performance-*`. Customize this file
+to change the checks. The `init` preset overwrites it along with other templates.
+The diagnostic checks report compiler warnings enabled by compilation flags;
+they don't enable those warnings themselves.
+
 The generated `clang-tidy` preset sets `CPP_LIBRARY_CXX_CLANG_TIDY`, a CMake
 command list. It analyzes the top-level library's sources, generated tests,
 examples, in-source runners, and independent public-header checks. It doesn't
@@ -1166,6 +1173,7 @@ header exclusions.
 cpp-library automatically generates infrastructure files on first configuration and when using the `init` preset:
 
 - **CMakePresets.json**: Build configurations (default, test, docs, clang-tidy, install, init)
+- **.clang-tidy**: Default clang-tidy checks
 - **.github/workflows/ci.yml**: Multi-platform CI/CD pipeline with testing and documentation deployment
 - **.gitignore**, **.vscode/extensions.json**: Development environment configuration
 - **Package config files**: `<Package>Config.cmake` for CMake integration

@@ -189,6 +189,7 @@ function(_cpp_library_copy_templates PACKAGE_NAME)
 
     # List of static template files to copy
     set(TEMPLATE_FILES
+        ".clang-tidy"
         ".gitignore"
         ".gitattributes"
         ".vscode/extensions.json"
