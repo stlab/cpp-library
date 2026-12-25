@@ -71,6 +71,29 @@ endif()
 
 find_program(clang_tidy NAMES clang-tidy)
 if(clang_tidy)
+    set(build "${test_root}/shared-doctest")
+    file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/source_testing/"
+        DESTINATION "${build}/source")
+    run("${CMAKE_COMMAND}" -S "${build}/source" -B "${build}/bootstrap" -G Ninja
+        "-DTOOLKIT_SOURCE=${toolkit_source}" -DBUILD_TESTING=OFF
+        "-DFETCHCONTENT_BASE_DIR=${build}/dependencies")
+    run("${CMAKE_COMMAND}" --preset clang-tidy -S "${build}/source"
+        "-DTOOLKIT_SOURCE=${toolkit_source}" -DSHARED_TEST_MAIN=ON
+        "-DFETCHCONTENT_BASE_DIR=${build}/dependencies")
+    execute_process(COMMAND "${CMAKE_COMMAND}" --build --preset clang-tidy
+        --target sample_doctest_main --verbose
+        WORKING_DIRECTORY "${build}/source"
+        RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "Shared doctest runtime must pass the generated clang-tidy policy:\n${out}\n${err}")
+    endif()
+    foreach(source sample_doctest_main.cpp sample_doctest_main_implementation.cpp)
+        if(NOT "${out}${err}" MATCHES "__run_co_compile[^\n]*--tidy=[^\n]*${source}")
+            message(FATAL_ERROR "Expected clang-tidy to analyze ${source}:\n${out}\n${err}")
+        endif()
+    endforeach()
+    message(STATUS "PASS generated clang-tidy preset analyzes the shared doctest runtime")
+
     foreach(case clean library test header opt-out scoped)
         set(build "${test_root}/preset-${case}")
         file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/compiler_policy/"
