@@ -1,0 +1,8 @@
+Checks: >
+  clang-diagnostic-*,
+  clang-analyzer-*,
+  bugprone-*,
+  cert-*,
+  misc-include-cleaner,
+  modernize-*,
+  performance-*
