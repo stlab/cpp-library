@@ -30,7 +30,7 @@ function(_cpp_library_setup_shared_doctest_main owner)
         set(main "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}.cpp")
         set(implementation "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}_implementation.cpp")
         file(CONFIGURE OUTPUT "${main}" CONTENT
-            "#include <doctest/doctest.h>\nint main(int argc, char** argv) { return doctest::Context(argc, argv).run(); }\n")
+            "#include <doctest/doctest.h>\nauto main(int argc, char** argv) -> int { return doctest::Context(argc, argv).run(); }\n")
         file(CONFIGURE OUTPUT "${implementation}" CONTENT
             "#define DOCTEST_CONFIG_IMPLEMENT\n#include <doctest/doctest.h>\n")
         add_library("${main_target}" STATIC "${main}" "${implementation}")
