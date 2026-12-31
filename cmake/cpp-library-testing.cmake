@@ -23,22 +23,41 @@ function(_cpp_library_setup_testing_config)
     target_include_directories("${ARG_TARGET}" BEFORE PRIVATE "${directory}")
 endfunction()
 
-# Creates one compiled doctest implementation/main target for a library owner.
+# Returns the owner's shared doctest target, reserving names of executable sources in ARGN.
 function(_cpp_library_setup_shared_doctest_main owner)
-    set(main_target "${owner}_doctest_main")
-    if(NOT TARGET "${main_target}")
-        set(main "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}.cpp")
-        set(implementation "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}_implementation.cpp")
-        file(CONFIGURE OUTPUT "${main}" CONTENT
-            "#include <doctest/doctest.h>\nauto main(int argc, char** argv) -> int { return doctest::Context(argc, argv).run(); }\n")
-        file(CONFIGURE OUTPUT "${implementation}" CONTENT
-            "#define DOCTEST_CONFIG_IMPLEMENT\n#include <doctest/doctest.h> // IWYU pragma: keep\n")
-        add_library("${main_target}" STATIC "${main}" "${implementation}")
-        # Keep archive members separate so custom mains and implementations can replace either one.
-        set_target_properties("${main_target}" PROPERTIES UNITY_BUILD OFF)
-        target_link_libraries("${main_target}" PUBLIC doctest::doctest)
-        _cpp_library_apply_development_policy("${main_target}" "${owner}")
+    get_property(main_target TARGET "${owner}" PROPERTY _CPP_LIBRARY_SHARED_TEST_MAIN)
+    if(main_target)
+        set(CPP_LIBRARY_SHARED_TEST_MAIN "${main_target}" PARENT_SCOPE)
+        return()
     endif()
+
+    set(reserved)
+    foreach(source IN LISTS ARGN)
+        if(EXISTS "${source}")
+            get_filename_component(executable "${source}" NAME_WE)
+            list(APPEND reserved "${executable}")
+        endif()
+    endforeach()
+    set(base "${owner}_doctest_main")
+    set(main_target "${base}")
+    set(suffix 0)
+    while(TARGET "${main_target}" OR main_target IN_LIST reserved)
+        math(EXPR suffix "${suffix} + 1")
+        set(main_target "${base}_${suffix}")
+    endwhile()
+
+    set(main "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}.cpp")
+    set(implementation "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}_implementation.cpp")
+    file(CONFIGURE OUTPUT "${main}" CONTENT
+        "#include <doctest/doctest.h>\nauto main(int argc, char** argv) -> int { return doctest::Context(argc, argv).run(); }\n")
+    file(CONFIGURE OUTPUT "${implementation}" CONTENT
+        "#define DOCTEST_CONFIG_IMPLEMENT\n#include <doctest/doctest.h> // IWYU pragma: keep\n")
+    add_library("${main_target}" STATIC "${main}" "${implementation}")
+    # Keep archive members separate so custom mains and implementations can replace either one.
+    set_target_properties("${main_target}" PROPERTIES UNITY_BUILD OFF)
+    target_link_libraries("${main_target}" PUBLIC doctest::doctest)
+    _cpp_library_apply_development_policy("${main_target}" "${owner}")
+    set_property(TARGET "${owner}" PROPERTY _CPP_LIBRARY_SHARED_TEST_MAIN "${main_target}")
     set(CPP_LIBRARY_SHARED_TEST_MAIN "${main_target}" PARENT_SCOPE)
 endfunction()
 

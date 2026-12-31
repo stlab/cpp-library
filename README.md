@@ -969,8 +969,9 @@ the private `src/` include root. Runtime DLLs are copied beside generated
 executables on Windows.
 
 `SHARED_TEST_MAIN` defaults to `ON`. cpp-library compiles one doctest runtime
-target, `<project>_doctest_main`, and links it into ordinary `TESTS` executables
-and compiled in-source runners. Each executable still runs separately in CTest.
+target and links it into ordinary `TESTS` executables and compiled in-source
+runners. The runtime uses the name `<project>_doctest_main` when available.
+Each executable still runs separately in CTest.
 The runtime keeps `main` and the doctest implementation in separate archive
 objects, so a test can supply either or both. Existing tests that define
 `DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN` still work. Remove that definition from tests
@@ -979,9 +980,10 @@ for those tests.
 
 If your tests need separate, incompatible doctest configurations, pass
 `SHARED_TEST_MAIN OFF` to `cpp_library_setup()`. With `OFF`, each ordinary test
-executable must provide its own doctest implementation and `main`. Compile-fail
-tests and examples don't link the shared runtime. Include doctest and any
-standard headers that your assertions need in each test source file.
+executable must provide its own `main`. Tests that use doctest must also provide
+its implementation. Compile-fail tests and examples don't link the shared
+runtime. Include doctest and any standard headers that your assertions need in
+each test source file.
 
 The library implementation and in-source tests have a private `src/` include root.
 Place private headers in `src/private/` and include them as
