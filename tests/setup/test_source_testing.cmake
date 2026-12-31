@@ -25,15 +25,22 @@ function(verify_executions source)
     endif()
 endfunction()
 
-foreach(shared OFF ON)
-    set(build "${test_root}/${shared}")
+foreach(mode static-default shared-default shared-explicit)
+    set(build "${test_root}/${mode}")
+    set(shared ON)
+    set(shared_main_args)
+    if(mode STREQUAL "static-default")
+        set(shared OFF)
+    elseif(mode STREQUAL "shared-explicit")
+        set(shared_main_args -DSHARED_TEST_MAIN=oN)
+    endif()
     file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/source_testing/"
         DESTINATION "${build}/source")
     run("${CMAKE_COMMAND}" -S "${build}/source" -B "${build}/build" -G Ninja
         "-DTOOLKIT_SOURCE=${toolkit_source}" "-DBUILD_SHARED_LIBS=${shared}"
         "-DFILE_SET_GENERATION=${shared}"
         "-DCMAKE_UNITY_BUILD=${shared}"
-        "-DSHARED_TEST_MAIN=oN"
+        ${shared_main_args}
         "-DFETCHCONTENT_BASE_DIR=${test_root}/dependencies")
     run("${CMAKE_COMMAND}" --build "${build}/build" --target existing sample_in_source_tests)
     run("${CMAKE_COMMAND}" --build "${build}/build")
@@ -75,7 +82,7 @@ endforeach()
 set(build "${test_root}/failing")
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/source_testing/" DESTINATION "${build}/source")
 run("${CMAKE_COMMAND}" -S "${build}/source" -B "${build}/build" -G Ninja
-    "-DTOOLKIT_SOURCE=${toolkit_source}" -DSOURCE_ONLY=ON -DFAIL_EMBEDDED=ON
+    "-DTOOLKIT_SOURCE=${toolkit_source}" -DSOURCE_ONLY=ON -DFAIL_EMBEDDED=ON -DSHARED_TEST_MAIN=OFF
     -DFILE_SET_GENERATION=ON
     "-DFETCHCONTENT_BASE_DIR=${test_root}/dependencies")
 run("${CMAKE_COMMAND}" --build "${build}/build" --target sample_in_source_tests)
