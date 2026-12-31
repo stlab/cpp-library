@@ -195,6 +195,7 @@ function(_cpp_library_copy_templates PACKAGE_NAME)
         ".vscode/extensions.json"
         ".vscode/settings.json"
         ".vscode/tasks.json"
+        "cmake/cpp-library-clang-tidy.cmake"
         "docs/index.html"
     )
 

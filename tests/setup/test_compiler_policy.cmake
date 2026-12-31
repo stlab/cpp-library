@@ -413,6 +413,15 @@ foreach(source "src/implementation[.]cpp" "tests/public_test[.]cpp"
 endforeach()
 
 set(MSVC TRUE)
+set(CMAKE_CXX_COMPILER_ID Clang)
+set(CMAKE_CXX_COMPILER_FRONTEND_VARIANT GNU)
+set(CPP_LIBRARY_CXX_CLANG_TIDY "clang-tidy;--checks=modernize-use-nullptr")
+_cpp_library_get_clang_tidy(command)
+if(NOT command STREQUAL CPP_LIBRARY_CXX_CLANG_TIDY)
+    message(FATAL_ERROR "Clang's GNU frontend must not receive clang-cl arguments: ${command}")
+endif()
+
+set(CMAKE_CXX_COMPILER_FRONTEND_VARIANT MSVC)
 set(CPP_LIBRARY_CXX_CLANG_TIDY "clang-tidy;--checks=modernize-use-nullptr")
 _cpp_library_get_clang_tidy(command)
 if(NOT command STREQUAL "clang-tidy;--checks=modernize-use-nullptr;--extra-arg=/EHsc" OR

@@ -53,7 +53,8 @@ endfunction()
 
 function(_cpp_library_get_clang_tidy output)
     set(command "${CPP_LIBRARY_CXX_CLANG_TIDY}")
-    if(MSVC AND command)
+    if(command AND (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" OR
+            CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"))
         # MSVC driver mode can ignore /EHsc in compiler arguments:
         # https://gitlab.kitware.com/cmake/cmake/-/issues/20512
         # Remove after supported Windows lint builds pass without the extra argument.
@@ -124,7 +125,8 @@ function(_cpp_library_setup_header_lint owner)
     set(source_list "${directory}/sources.txt")
     file(GENERATE OUTPUT "${source_list}" CONTENT "$<JOIN:${sources},\n>\n")
     set(stamp "${directory}/lint.stamp")
-    if(MSVC)
+    if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" OR
+            CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
         set(driver cl)
     else()
         set(driver g++)

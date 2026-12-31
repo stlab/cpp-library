@@ -55,6 +55,7 @@
       "generator": "Ninja",
       "cacheVariables": {
         "@CPP_LIBRARY_INSTALL_OPTION@": "OFF",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/cpp-library-clang-tidy.cmake",
         "CMAKE_BUILD_TYPE": "Debug",
         "BUILD_TESTING": "ON",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",

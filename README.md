@@ -1007,7 +1007,8 @@ It enables `clang-diagnostic-*`, `clang-analyzer-*`, `bugprone-*`, `cert-*`,
 `misc-include-cleaner`, `modernize-*`, and `performance-*`. Customize this file
 to change the checks. The `init` preset overwrites it along with other templates.
 The diagnostic checks report compiler warnings enabled by compilation flags;
-they don't enable those warnings themselves.
+they don't enable those warnings themselves. Analysis uses the target's
+declared C++ standard.
 
 The generated `clang-tidy` preset sets `CPP_LIBRARY_CXX_CLANG_TIDY`, a CMake
 command list. It analyzes the top-level library's sources, generated tests,
@@ -1015,6 +1016,25 @@ examples, in-source runners, and independent public-header checks. It doesn't
 select fetched libraries or unrelated targets for analysis, and it preserves
 their explicit lint settings. The preset promotes clang-tidy warnings to errors,
 so diagnostics fail the build.
+
+On Windows, run the preset from an x64 Visual Studio developer shell with the
+C++ Clang tools installed. It takes `clang-cl` for C and C++ and `clang-tidy`
+from the same Visual Studio LLVM directory, regardless of `PATH`. The lint
+build uses `build/clang-tidy`, separate from normal MSVC builds.
+
+To select a standalone 64-bit LLVM installation, use the same developer shell
+so the MSVC standard library and Windows SDK remain available. Set
+`CPP_LIBRARY_LLVM_ROOT` to the directory containing `bin\clang-cl.exe` and
+`bin\clang-tidy.exe`:
+
+```powershell
+cmake --fresh --preset clang-tidy "-DCPP_LIBRARY_LLVM_ROOT=C:\Program Files\LLVM"
+cmake --build --preset clang-tidy
+ctest --preset clang-tidy
+```
+
+Use `--fresh` the first time you configure a regenerated Windows lint preset
+against an existing lint build directory, or when you switch LLVM installations.
 
 Public-header analysis requires a single-configuration Ninja or Makefile
 generator; the supplied preset uses Ninja. It reuses CMake's native verification
@@ -1243,12 +1263,17 @@ provider must be active for `find_package()` tracking.
 
 **Solution**: Repository name must match package name. See [Repository Naming](#repository-naming) for details.
 
-### Clang-Tidy on Windows/MSVC
+### Clang-tidy on Windows
 
-**Problem**: Clang-tidy reports "exceptions are disabled" when analyzing code on Windows with MSVC
+If clang-tidy reports `/analyze:external-` as a missing file, or the MSVC
+standard library rejects the analyzer's Clang version, regenerate the templates
+with `cmake --preset init`. Then run `cmake --fresh --preset clang-tidy` from
+an x64 Visual Studio developer shell instead of analyzing an MSVC compilation
+database.
 
-**Solution**: In MSVC driver mode, clang-tidy can ignore `/EHsc` in compiler
-arguments ([CMake #20512](https://gitlab.kitware.com/cmake/cmake/-/issues/20512)).
+If clang-tidy reports that exceptions are disabled, it might be ignoring
+`/EHsc` in MSVC driver mode
+([CMake #20512](https://gitlab.kitware.com/cmake/cmake/-/issues/20512)).
 When `CPP_LIBRARY_CXX_CLANG_TIDY` selects analysis with an MSVC-compatible
 frontend, cpp-library adds `--extra-arg=/EHsc` to its owned targets' lint command
 unless the command already contains `/EHsc`. It doesn't modify the configured
