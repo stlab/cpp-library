@@ -969,9 +969,7 @@ the private `src/` include root. Runtime DLLs are copied beside generated
 executables on Windows.
 
 `SHARED_TEST_MAIN` defaults to `ON`. cpp-library compiles one doctest runtime
-target and links it into ordinary `TESTS` executables and compiled in-source
-runners. The runtime uses the name `<project>_doctest_main` when available.
-Each executable still runs separately in CTest.
+for ordinary `TESTS` executables. Each executable still runs separately in CTest.
 The runtime keeps `main` and the doctest implementation in separate archive
 objects, so a test can supply either or both. Existing tests that define
 `DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN` still work. Remove that definition from tests
@@ -1129,7 +1127,8 @@ For compiled libraries, cpp-library adds `<project>_in_source_tests` to the norm
 build and CTest, even if you omit `TESTS`. This separate executable compiles the
 implementation with testing enabled and includes every source directly, so
 registration-only translation units aren't lost inside a static archive.
-cpp-library supplies its doctest main: don't define
+cpp-library compiles the runner's doctest main and implementation with the
+library's settings, independently of `SHARED_TEST_MAIN`. Don't define
 `DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN` in implementation sources. Embedded tests
 run only in the separate runner, not again in each per-file executable.
 
