@@ -1010,18 +1010,24 @@ The diagnostic checks report compiler warnings enabled by compilation flags;
 they don't enable those warnings themselves. Analysis uses the target's
 declared C++ standard.
 
-The generated `clang-tidy` preset sets `CPP_LIBRARY_CXX_CLANG_TIDY`, a CMake
-command list. It analyzes the top-level library's sources, generated tests,
+The generated `clang-tidy` preset enables `CPP_LIBRARY_LINT_PRESET`. If
+`CPP_LIBRARY_CXX_CLANG_TIDY` is unset, cpp-library selects clang-tidy and
+promotes its warnings to errors so diagnostics fail the build. An explicit
+`CPP_LIBRARY_CXX_CLANG_TIDY` command list stays in effect on reconfigure.
+Toolkit-managed lint analyzes the top-level library's sources, generated tests,
 examples, in-source runners, and independent public-header checks. It doesn't
-select fetched libraries or unrelated targets for analysis, and it preserves
-their explicit lint settings. The preset promotes clang-tidy warnings to errors,
-so diagnostics fail the build.
+select fetched libraries or unrelated targets, and it preserves their explicit
+lint settings.
 
 On Windows, run the preset from an x64 Visual Studio developer shell with the
 C++ Clang tools installed. If you haven't selected a toolchain, the preset
 takes `clang-cl` for C and C++ and `clang-tidy` from the same Visual Studio LLVM
-directory, regardless of `PATH`. The lint build uses `build/clang-tidy`,
-separate from normal MSVC builds.
+directory, regardless of `PATH`. Automatic compiler selection requires loading
+cpp-library before `project()`, as shown in [Manual Setup](#manual-setup). Set
+any caller-owned `CMAKE_PROJECT_TOP_LEVEL_INCLUDES` before loading cpp-library
+or calling `cpp_library_enable_dependency_tracking()`, or append to the list
+afterward. The lint build uses `build/clang-tidy`, separate from normal MSVC
+builds.
 
 To select a standalone 64-bit LLVM installation, use the same developer shell
 so the MSVC standard library and Windows SDK remain available. Set
@@ -1040,14 +1046,11 @@ or toolchains.
 
 The preset respects `CMAKE_TOOLCHAIN_FILE` set in the environment or with `-D`.
 On Windows, if you select a custom toolchain, set `CPP_LIBRARY_CXX_CLANG_TIDY`
-to a command that starts with the absolute path to the analyzer for that
-toolchain, or set it to an empty string to disable lint. Don't combine a custom
-toolchain with `CPP_LIBRARY_LLVM_ROOT`.
-
-Commit `cmake/cpp-library-clang-tidy.cmake` alongside the generated
-`CMakePresets.json`. The lint preset registers the helper through
-`CMAKE_PROJECT_TOP_LEVEL_INCLUDES`. If you add your own project includes, append
-them to that list rather than replacing it.
+to a command that starts with the fully qualified path to the analyzer for
+that toolchain. Don't combine a custom toolchain with `CPP_LIBRARY_LLVM_ROOT`.
+Set `CPP_LIBRARY_CXX_CLANG_TIDY` to an empty string to disable toolkit-managed
+lint. This doesn't disable lint set through `CMAKE_CXX_CLANG_TIDY` or
+`CMAKE_C_CLANG_TIDY`.
 
 Public-header analysis requires a single-configuration Ninja or Makefile
 generator; the supplied preset uses Ninja. It reuses CMake's native verification
@@ -1067,8 +1070,13 @@ cmake --preset clang-tidy \
 cmake --build --preset clang-tidy
 ```
 
-Reconfigure without the override to restore the preset's error policy. This
-override doesn't change compiler warnings or any project's `.clang-tidy` policy.
+If you use a custom Windows toolchain, put the fully qualified analyzer path
+in the command list instead, for example
+`"-DCPP_LIBRARY_CXX_CLANG_TIDY=C:\Program Files\LLVM\bin\clang-tidy.exe;--fix"`.
+To restore the generated default, reconfigure with
+`-U CPP_LIBRARY_CXX_CLANG_TIDY`. For a custom Windows toolchain, restore your
+fully qualified command and its previous options instead. This override
+doesn't change compiler warnings or the project's `.clang-tidy` policy.
 
 For an existing custom lint preset, replace `CMAKE_CXX_CLANG_TIDY` with
 `CPP_LIBRARY_CXX_CLANG_TIDY`. To regenerate supplied templates, use
@@ -1206,7 +1214,6 @@ header exclusions.
 cpp-library automatically generates infrastructure files on first configuration and when using the `init` preset:
 
 - **CMakePresets.json**: Build configurations (default, test, docs, clang-tidy, install, init)
-- **cmake/cpp-library-clang-tidy.cmake**: Windows LLVM setup for the generated `clang-tidy` preset
 - **.clang-tidy**: Default clang-tidy checks
 - **.github/workflows/ci.yml**: Multi-platform CI/CD pipeline with testing and documentation deployment
 - **.gitignore**, **.vscode/extensions.json**: Development environment configuration

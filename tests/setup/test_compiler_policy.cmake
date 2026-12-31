@@ -386,7 +386,10 @@ message(STATUS "PASS generated clang-tidy preset selects toolkit lint without an
 
 set(ambient_source "${test_root}/lint-ambient/source")
 run("${CMAKE_COMMAND}" --preset clang-tidy -S "${ambient_source}"
-    -B "${test_root}/lint-ambient/build" -U CMAKE_CXX_CLANG_TIDY
+    -B "${test_root}/lint-migration" -DCMAKE_CXX_CLANG_TIDY=unused-tidy
+    "-DTOOLKIT_SOURCE=${toolkit_source}")
+run("${CMAKE_COMMAND}" --preset clang-tidy -S "${ambient_source}"
+    -B "${test_root}/lint-migration" -U CMAKE_CXX_CLANG_TIDY
     "-DTOOLKIT_SOURCE=${toolkit_source}" -DFIXTURE_EXPECT_PRESET=ON)
 message(STATUS "PASS explicit migration removes the old ambient lint cache entry")
 

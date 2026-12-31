@@ -1,18 +1,12 @@
 # SPDX-License-Identifier: BSL-1.0
 cmake_minimum_required(VERSION 3.24)
+include("${TOOLKIT_SOURCE}/cpp-library.cmake")
 project(policy LANGUAGES C CXX)
 include(CTest)
-include("${TOOLKIT_SOURCE}/cpp-library.cmake")
 set(CPP_LIBRARY_VERSION_policy 1.0.0)
 set(FIXTURE_INSTALL OFF CACHE BOOL "" FORCE)
 set(BUILD_DOCS OFF CACHE BOOL "" FORCE)
 
-if(FIXTURE_EXPECT_PRESET)
-    if(NOT CPP_LIBRARY_CXX_CLANG_TIDY MATCHES "(^|/)clang-tidy([.]exe)?;--warnings-as-errors=[*]$" OR
-            DEFINED CMAKE_CXX_CLANG_TIDY)
-        message(FATAL_ERROR "The generated lint preset must select only toolkit-owned targets")
-    endif()
-endif()
 set(ambient_lint "${CMAKE_CXX_CLANG_TIDY}")
 if(FIXTURE_LINT_TEST)
     set(explicit_command "${CMAKE_COMMAND};-DLINT_LOG=${FIXTURE_LINT_LOG};-DLINT_TAG=explicit;-P;${CMAKE_CURRENT_SOURCE_DIR}/lint_command.cmake;--fixture-explicit")
@@ -116,6 +110,13 @@ cpp_library_setup(
     ${sources}
     ${development_args}
 )
+if(FIXTURE_EXPECT_PRESET)
+    get_property(command TARGET policy PROPERTY _CPP_LIBRARY_CXX_CLANG_TIDY)
+    if(NOT command MATCHES "(^|/)clang-tidy([.]exe)?;--warnings-as-errors=[*](;--extra-arg=/EHsc)?$" OR
+            DEFINED CMAKE_CXX_CLANG_TIDY)
+        message(FATAL_ERROR "The generated lint preset must select only toolkit-owned targets")
+    endif()
+endif()
 if(FIXTURE_SCAN_TEST AND FIXTURE_MODULE_SET)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/fixture.cppm" "export module fixture;\n")
     target_sources(policy PUBLIC FILE_SET fixture_modules TYPE CXX_MODULES
