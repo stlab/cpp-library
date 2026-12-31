@@ -3,10 +3,25 @@ if(NOT CMAKE_HOST_WIN32)
     return()
 endif()
 
-set(CPP_LIBRARY_LLVM_ROOT "" CACHE PATH "Root of the standalone Windows LLVM installation for linting")
-list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES CPP_LIBRARY_LLVM_ROOT)
-list(REMOVE_DUPLICATES CMAKE_TRY_COMPILE_PLATFORM_VARIABLES)
+# The caller's toolchain has already loaded, but no language has been enabled yet.
+if(CMAKE_TOOLCHAIN_FILE)
+    if(CPP_LIBRARY_LLVM_ROOT)
+        message(FATAL_ERROR
+            "cpp-library: CPP_LIBRARY_LLVM_ROOT cannot be combined with a custom CMAKE_TOOLCHAIN_FILE.")
+    endif()
+    if(CPP_LIBRARY_CXX_CLANG_TIDY)
+        list(GET CPP_LIBRARY_CXX_CLANG_TIDY 0 _cpp_library_lint_analyzer)
+        if(NOT IS_ABSOLUTE "${_cpp_library_lint_analyzer}")
+            message(FATAL_ERROR
+                "cpp-library: A custom Windows toolchain must select an absolute analyzer "
+                "in CPP_LIBRARY_CXX_CLANG_TIDY or set it to an empty string to disable lint.")
+        endif()
+        unset(_cpp_library_lint_analyzer)
+    endif()
+    return()
+endif()
 
+set(CPP_LIBRARY_LLVM_ROOT "" CACHE PATH "Root of the standalone Windows LLVM installation for linting")
 if(CPP_LIBRARY_LLVM_ROOT)
     set(llvm_root "${CPP_LIBRARY_LLVM_ROOT}")
 elseif(NOT "$ENV{VCINSTALLDIR}" STREQUAL "")

@@ -152,7 +152,8 @@ endif()
 execute_process(COMMAND "${CMAKE_COMMAND}" --preset clang-tidy -B "${root}/invalid"
     "-DTOOLKIT=${toolkit}" "-DCPP_LIBRARY_LLVM_ROOT=${root}/missing"
     WORKING_DIRECTORY "${source}" RESULT_VARIABLE status OUTPUT_QUIET ERROR_VARIABLE error)
-if(status EQUAL 0 OR NOT error MATCHES "must provide both[ \r\n]+bin/clang-cl[.]exe and bin/clang-tidy[.]exe")
+string(REGEX REPLACE "[ \t\r\n]+" " " diagnostic "${error}")
+if(status EQUAL 0 OR NOT diagnostic MATCHES "must provide both bin/clang-cl[.]exe and bin/clang-tidy[.]exe")
     message(FATAL_ERROR "An invalid LLVM root must fail without falling back to PATH:\n${error}")
 endif()
 message(STATUS "PASS invalid LLVM root fails without falling back to PATH")
