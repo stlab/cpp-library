@@ -74,10 +74,6 @@ jobs:
 
   docs:
     runs-on: ubuntu-latest
-    concurrency:
-      group: "pages"
-      cancel-in-progress: false
-      queue: max
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -86,6 +82,10 @@ jobs:
       id-token: write
       pages: write
       contents: read
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+      queue: max
 
     steps:
       - uses: @CI_ACTION_CHECKOUT@
