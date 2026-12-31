@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: BSL-1.0
 include_guard(GLOBAL)
 
-if(NOT CPP_LIBRARY_LINT_PRESET)
-    set(CPP_LIBRARY_CXX_CLANG_TIDY "" CACHE STRING
+if(DEFINED CACHE{CPP_LIBRARY_CXX_CLANG_TIDY})
+    set(CPP_LIBRARY_CXX_CLANG_TIDY "$CACHE{CPP_LIBRARY_CXX_CLANG_TIDY}" CACHE STRING
         "clang-tidy command list for the top-level cpp-library project")
 endif()
 

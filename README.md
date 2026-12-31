@@ -1014,6 +1014,12 @@ The generated `clang-tidy` preset enables `CPP_LIBRARY_LINT_PRESET`. If
 `CPP_LIBRARY_CXX_CLANG_TIDY` is unset, cpp-library selects clang-tidy and
 promotes its warnings to errors so diagnostics fail the build. An explicit
 `CPP_LIBRARY_CXX_CLANG_TIDY` command list stays in effect on reconfigure.
+
+If an older cpp-library stored an empty default in a reused build directory,
+configure that directory with the lint preset and `-U CPP_LIBRARY_CXX_CLANG_TIDY`
+to restore automatic selection. Keep the empty entry if you intended to disable
+toolkit lint.
+
 Toolkit-managed lint analyzes the top-level library's sources, generated tests,
 examples, in-source runners, and independent public-header checks. It doesn't
 select fetched libraries or unrelated targets, and it preserves their explicit

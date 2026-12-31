@@ -40,12 +40,21 @@ if(TARGET fixture_test)
     target_link_libraries(fixture_test PRIVATE dependency)
 endif()
 if(EXPECTED_LLVM_ROOT)
-    get_property(tidy TARGET fixture_test PROPERTY CXX_CLANG_TIDY)
-    list(GET tidy 0 analyzer)
     if(NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" OR
-            NOT CMAKE_CXX_COMPILER STREQUAL "${EXPECTED_LLVM_ROOT}/bin/clang-cl.exe" OR
-            NOT analyzer STREQUAL "${EXPECTED_LLVM_ROOT}/bin/clang-tidy.exe")
-        message(FATAL_ERROR "Expected matching absolute LLVM tools, got '${CMAKE_CXX_COMPILER}' and '${tidy}'")
+            NOT CMAKE_CXX_COMPILER STREQUAL "${EXPECTED_LLVM_ROOT}/bin/clang-cl.exe")
+        message(FATAL_ERROR "Expected an absolute clang-cl compiler, got '${CMAKE_CXX_COMPILER}'")
+    endif()
+    get_property(tidy TARGET fixture_test PROPERTY CXX_CLANG_TIDY)
+    if(CPP_LIBRARY_LINT_PRESET AND NOT EXPECT_LINT_DISABLED)
+        if(NOT tidy)
+            message(FATAL_ERROR "The generated clang-tidy preset did not enable lint on the test")
+        endif()
+        list(GET tidy 0 analyzer)
+        if(NOT analyzer STREQUAL "${EXPECTED_LLVM_ROOT}/bin/clang-tidy.exe")
+            message(FATAL_ERROR "Expected an analyzer that matches clang-cl, got '${tidy}'")
+        endif()
+    elseif(tidy)
+        message(FATAL_ERROR "Expected toolkit lint to be disabled, got '${tidy}'")
     endif()
     if(CMAKE_CXX_CLANG_TIDY OR CMAKE_C_CLANG_TIDY)
         message(FATAL_ERROR "Lint must not be initialized globally")
@@ -126,6 +135,19 @@ else()
     file(COPY_FILE "${CMAKE_COMMAND}" "${hostile}/clang-tidy.exe")
 endif()
 set(ENV{PATH} "${hostile};${path}")
+
+run(log "${CMAKE_COMMAND}" --preset test -B "${root}/transition" "-DTOOLKIT=${toolkit}"
+    "-DEXPECTED_LLVM_ROOT=${vs_llvm}" "-DCMAKE_C_COMPILER=${vs_llvm}/bin/clang-cl.exe"
+    "-DCMAKE_CXX_COMPILER=${vs_llvm}/bin/clang-cl.exe")
+run(log "${CMAKE_COMMAND}" --preset clang-tidy -B "${root}/transition")
+message(STATUS "PASS the lint preset enables analysis in an ordinary clang-cl build tree")
+run(log "${CMAKE_COMMAND}" --preset clang-tidy -B "${root}/transition"
+    -DCPP_LIBRARY_CXX_CLANG_TIDY= -DEXPECT_LINT_DISABLED=ON)
+run(log "${CMAKE_COMMAND}" --preset clang-tidy -B "${root}/transition")
+message(STATUS "PASS an explicitly empty toolkit command stays disabled on reconfigure")
+run(log "${CMAKE_COMMAND}" --preset clang-tidy -B "${root}/transition"
+    -U CPP_LIBRARY_CXX_CLANG_TIDY -U EXPECT_LINT_DISABLED)
+message(STATUS "PASS clearing an empty cache entry restores the preset default")
 
 run(log "${CMAKE_COMMAND}" --preset clang-tidy "-DTOOLKIT=${toolkit}"
     "-DEXPECTED_LLVM_ROOT=${vs_llvm}")
