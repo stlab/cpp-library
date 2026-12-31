@@ -1,8 +1,54 @@
 # SPDX-License-Identifier: BSL-1.0
 include_guard(GLOBAL)
 
-set(CPP_LIBRARY_CXX_CLANG_TIDY "" CACHE STRING
-    "clang-tidy command list for the top-level cpp-library project")
+if(DEFINED CACHE{CPP_LIBRARY_CXX_CLANG_TIDY})
+    set(CPP_LIBRARY_CXX_CLANG_TIDY "$CACHE{CPP_LIBRARY_CXX_CLANG_TIDY}" CACHE STRING
+        "clang-tidy command list for the top-level cpp-library project")
+endif()
+
+function(_cpp_library_configure_preset_lint output)
+    set(command "${CPP_LIBRARY_CXX_CLANG_TIDY}")
+    if(NOT DEFINED CPP_LIBRARY_CXX_CLANG_TIDY)
+        set(command "clang-tidy;--warnings-as-errors=*")
+    endif()
+
+    if(CMAKE_HOST_WIN32)
+        if(CMAKE_TOOLCHAIN_FILE)
+            if(CPP_LIBRARY_LLVM_ROOT)
+                message(FATAL_ERROR
+                    "cpp-library: CPP_LIBRARY_LLVM_ROOT cannot be combined with a custom CMAKE_TOOLCHAIN_FILE.")
+            endif()
+            if(command)
+                list(GET command 0 analyzer)
+                string(REPLACE "\\" "/" analyzer "${analyzer}")
+                cmake_path(IS_ABSOLUTE analyzer absolute)
+                if(NOT absolute)
+                    message(FATAL_ERROR
+                        "cpp-library: A custom Windows toolchain must select an absolute analyzer "
+                        "in CPP_LIBRARY_CXX_CLANG_TIDY or set it to an empty string to disable toolkit lint.")
+                endif()
+            endif()
+        else()
+            get_property(compiler GLOBAL PROPERTY _CPP_LIBRARY_PRESET_CLANG_CL)
+            get_property(analyzer GLOBAL PROPERTY _CPP_LIBRARY_PRESET_CLANG_TIDY)
+            if(NOT compiler)
+                message(FATAL_ERROR
+                    "cpp-library: To select Windows LLVM automatically, load cpp-library before project() "
+                    "and preserve its CMAKE_PROJECT_TOP_LEVEL_INCLUDES entry.")
+            elseif(NOT CMAKE_CXX_COMPILER STREQUAL compiler)
+                message(FATAL_ERROR
+                    "cpp-library: The clang-tidy preset requires '${compiler}', but CMake selected "
+                    "'${CMAKE_CXX_COMPILER}'. Reconfigure the lint build with --fresh.")
+            endif()
+            if(command MATCHES "^clang-tidy([.]exe)?(;|$)")
+                list(REMOVE_AT command 0)
+                list(PREPEND command "${analyzer}")
+            endif()
+        endif()
+    endif()
+
+    set("${output}" "${command}" PARENT_SCOPE)
+endfunction()
 
 # Reject module file sets added after toolkit target creation.
 function(_cpp_library_check_gcc_tidy_modules target)
@@ -53,7 +99,8 @@ endfunction()
 
 function(_cpp_library_get_clang_tidy output)
     set(command "${CPP_LIBRARY_CXX_CLANG_TIDY}")
-    if(MSVC AND command)
+    if(command AND (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" OR
+            CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"))
         # MSVC driver mode can ignore /EHsc in compiler arguments:
         # https://gitlab.kitware.com/cmake/cmake/-/issues/20512
         # Remove after supported Windows lint builds pass without the extra argument.
@@ -124,7 +171,8 @@ function(_cpp_library_setup_header_lint owner)
     set(source_list "${directory}/sources.txt")
     file(GENERATE OUTPUT "${source_list}" CONTENT "$<JOIN:${sources},\n>\n")
     set(stamp "${directory}/lint.stamp")
-    if(MSVC)
+    if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" OR
+            CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
         set(driver cl)
     else()
         set(driver g++)

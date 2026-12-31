@@ -156,6 +156,18 @@ jobs:
           $llvm | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Verify target-scoped compiler policies
         run: cmake -P tests/setup/test_compiler_policy.cmake
+      - name: Verify custom toolchains in the generated lint preset
+        run: cmake -P tests/setup/test_lint_preset_toolchain.cmake
+      - name: Verify init-generated Windows lint presets
+        if: matrix.compiler == 'MSVC'
+        shell: pwsh
+        run: |
+          $llvm = Join-Path $env:ProgramFiles LLVM
+          $options = @()
+          if ((Test-Path "$llvm\bin\clang-cl.exe") -and (Test-Path "$llvm\bin\clang-tidy.exe")) {
+            $options += "-DWINDOWS_LINT_STANDALONE_ROOT=$llvm"
+          }
+          cmake @options -P tests/setup/test_windows_lint_preset.cmake
       - name: Verify custom target development policies
         run: cmake -P tests/setup/test_custom_development_policy.cmake
 

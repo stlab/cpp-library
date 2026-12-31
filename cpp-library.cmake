@@ -8,6 +8,20 @@
 # Determine the directory where this file is located
 get_filename_component(CPP_LIBRARY_ROOT "${CMAKE_CURRENT_LIST_FILE}" DIRECTORY)
 
+function(_cpp_library_append_lint_hook)
+    if(CPP_LIBRARY_LINT_PRESET AND CMAKE_HOST_WIN32 AND CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+        set(hook "${CPP_LIBRARY_ROOT}/cmake/cpp-library-lint-preset.cmake")
+        if(NOT hook IN_LIST CMAKE_PROJECT_TOP_LEVEL_INCLUDES)
+            list(APPEND CMAKE_PROJECT_TOP_LEVEL_INCLUDES "${hook}")
+            set(CMAKE_PROJECT_TOP_LEVEL_INCLUDES "${CMAKE_PROJECT_TOP_LEVEL_INCLUDES}" PARENT_SCOPE)
+        endif()
+    endif()
+endfunction()
+
+if(NOT DEFINED PROJECT_NAME)
+    _cpp_library_append_lint_hook()
+endif()
+
 # Public function to update project version from git tags after project() has been called.
 # This is useful for projects that need custom setup and can't use cpp_library_setup()
 # but still want automatic git-based versioning.
@@ -58,6 +72,7 @@ endfunction()
 #   project(my-library)
 #   # Now all find_package/CPM calls are tracked
 function(cpp_library_enable_dependency_tracking)
+    _cpp_library_append_lint_hook()
     # Add the dependency provider to CMAKE_PROJECT_TOP_LEVEL_INCLUDES
     # This will be processed during the next project() call
     list(APPEND CMAKE_PROJECT_TOP_LEVEL_INCLUDES
@@ -252,6 +267,9 @@ function(cpp_library_setup)
     # Use PROJECT_NAME as the library name
     if(NOT DEFINED PROJECT_NAME)
         message(FATAL_ERROR "cpp_library_setup: PROJECT_NAME must be defined. Call project() before cpp_library_setup()")
+    endif()
+    if(PROJECT_IS_TOP_LEVEL AND CPP_LIBRARY_LINT_PRESET)
+        _cpp_library_configure_preset_lint(CPP_LIBRARY_CXX_CLANG_TIDY)
     endif()
     set(ARG_NAME "${PROJECT_NAME}")
 
