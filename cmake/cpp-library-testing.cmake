@@ -32,7 +32,7 @@ function(_cpp_library_setup_shared_doctest_main owner)
         file(CONFIGURE OUTPUT "${main}" CONTENT
             "#include <doctest/doctest.h>\nauto main(int argc, char** argv) -> int { return doctest::Context(argc, argv).run(); }\n")
         file(CONFIGURE OUTPUT "${implementation}" CONTENT
-            "#define DOCTEST_CONFIG_IMPLEMENT\n#include <doctest/doctest.h>\n")
+            "#define DOCTEST_CONFIG_IMPLEMENT\n#include <doctest/doctest.h> // IWYU pragma: keep\n")
         add_library("${main_target}" STATIC "${main}" "${implementation}")
         # Keep archive members separate so custom mains and implementations can replace either one.
         set_target_properties("${main_target}" PROPERTIES UNITY_BUILD OFF)
