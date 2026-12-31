@@ -25,15 +25,22 @@ function(verify_executions source)
     endif()
 endfunction()
 
-foreach(shared OFF ON)
-    set(build "${test_root}/${shared}")
+foreach(mode static-default shared-default shared-explicit)
+    set(build "${test_root}/${mode}")
+    set(shared ON)
+    set(shared_main_args)
+    if(mode STREQUAL "static-default")
+        set(shared OFF)
+    elseif(mode STREQUAL "shared-explicit")
+        set(shared_main_args -DSHARED_TEST_MAIN=oN)
+    endif()
     file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/source_testing/"
         DESTINATION "${build}/source")
     run("${CMAKE_COMMAND}" -S "${build}/source" -B "${build}/build" -G Ninja
         "-DTOOLKIT_SOURCE=${toolkit_source}" "-DBUILD_SHARED_LIBS=${shared}"
         "-DFILE_SET_GENERATION=${shared}"
         "-DCMAKE_UNITY_BUILD=${shared}"
-        "-DSHARED_TEST_MAIN=oN"
+        ${shared_main_args}
         "-DFETCHCONTENT_BASE_DIR=${test_root}/dependencies")
     run("${CMAKE_COMMAND}" --build "${build}/build" --target existing sample_in_source_tests)
     run("${CMAKE_COMMAND}" --build "${build}/build")
@@ -60,6 +67,55 @@ foreach(shared OFF ON)
     run("${ctest}" --test-dir "${build}/build" --output-on-failure)
     verify_executions("${build}/source")
 endforeach()
+foreach(collision test example existing late)
+    set(build "${test_root}/collision-${collision}")
+    set(runtime_test shared_test)
+    set(example example)
+    set(shared_main_args)
+    if(collision STREQUAL "test")
+        set(runtime_test sample_doctest_main)
+    elseif(collision STREQUAL "example")
+        set(example sample_doctest_main)
+        set(shared_main_args -DSHARED_TEST_MAIN=ON)
+    elseif(collision STREQUAL "late")
+        set(example sample_doctest_main)
+    endif()
+    file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/source_testing/"
+        DESTINATION "${build}/source")
+    run("${CMAKE_COMMAND}" -S "${build}/source" -B "${build}/build" -G Ninja
+        "-DTOOLKIT_SOURCE=${toolkit_source}" -DBUILD_SHARED_LIBS=OFF
+        "-DCOLLISION=${collision}" ${shared_main_args}
+        "-DFETCHCONTENT_BASE_DIR=${test_root}/dependencies")
+    run("${CMAKE_COMMAND}" --build "${build}/build"
+        --target "${runtime_test}" "${example}" sample_in_source_tests)
+    foreach(test_name "${runtime_test}" "${example}" sample_in_source_tests)
+        run("${ctest}" --test-dir "${build}/build" --output-on-failure --no-tests=error
+            -R "^${test_name}$")
+    endforeach()
+    verify_executions("${build}/source")
+endforeach()
+foreach(mode default off)
+    set(build "${test_root}/filter-${mode}")
+    set(shared_main_args)
+    if(mode STREQUAL "off")
+        set(shared_main_args -DSHARED_TEST_MAIN=OFF)
+    endif()
+    file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/source_testing/"
+        DESTINATION "${build}/source")
+    run("${CMAKE_COMMAND}" -S "${build}/source" -B "${build}/build" -G Ninja
+        "-DTOOLKIT_SOURCE=${toolkit_source}" -DBUILD_SHARED_LIBS=OFF -DSOURCE_ONLY=ON -DPREFIX_FILTER=ON
+        ${shared_main_args} "-DFETCHCONTENT_BASE_DIR=${test_root}/dependencies")
+    run("${CMAKE_COMMAND}" --build "${build}/build" --target sample_in_source_tests)
+    run("${ctest}" --test-dir "${build}/build" --output-on-failure --no-tests=error
+        -R "^filtered_in_source$")
+    if(NOT EXISTS "${build}/source/in-source-executions")
+        message(FATAL_ERROR "Prefixed doctest filter selected no tests (${mode})")
+    endif()
+    file(STRINGS "${build}/source/in-source-executions" executions)
+    if(NOT executions STREQUAL "anonymous")
+        message(FATAL_ERROR "Prefixed doctest filter selected the wrong tests (${mode}): ${executions}")
+    endif()
+endforeach()
 foreach(standard 17 20 23)
     set(build "${test_root}/source-only-${standard}")
     file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/source_testing/"
@@ -75,7 +131,7 @@ endforeach()
 set(build "${test_root}/failing")
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/fixtures/source_testing/" DESTINATION "${build}/source")
 run("${CMAKE_COMMAND}" -S "${build}/source" -B "${build}/build" -G Ninja
-    "-DTOOLKIT_SOURCE=${toolkit_source}" -DSOURCE_ONLY=ON -DFAIL_EMBEDDED=ON
+    "-DTOOLKIT_SOURCE=${toolkit_source}" -DSOURCE_ONLY=ON -DFAIL_EMBEDDED=ON -DSHARED_TEST_MAIN=OFF
     -DFILE_SET_GENERATION=ON
     "-DFETCHCONTENT_BASE_DIR=${test_root}/dependencies")
 run("${CMAKE_COMMAND}" --build "${build}/build" --target sample_in_source_tests)

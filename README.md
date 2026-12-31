@@ -562,7 +562,7 @@ cpp_library_setup(
     [REQUIRES_CPP_VERSION 17|20|23] # C++ version (default: 20)
     [ENABLE_THREADS ON|OFF]        # Transitive thread requirements (default: ON)
     [TEST_TIMEOUT seconds]         # Per-test timeout in seconds (default: 120)
-    [SHARED_TEST_MAIN ON|OFF]      # Shared doctest runtime for ordinary tests (default: OFF)
+    [SHARED_TEST_MAIN ON|OFF]      # Shared doctest runtime (default: ON)
     [INSTALL_OPTION option_name]   # Independent installation control (default: uppercase NAMESPACE_INSTALL)
     [LICENSE_FILES file_list]      # Additional project-relative or absolute license/notice files
 )
@@ -961,19 +961,27 @@ See [coding-agent client review](#coding-agent-client-review) for exceptions.
 Development tests are enabled for top-level projects with `BUILD_TESTING=ON`.
 Filenames containing `_fail` register compile-fail tests.
 
-Each `TESTS` file remains a separate executable with its own main.
+Each `TESTS` file remains a separate executable.
 `TESTS` and `EXAMPLES` link the production library and consume its public usage
 requirements, including DLL-import definitions for shared libraries. They don't
 receive private implementation settings, the testing configuration header, or
 the private `src/` include root. Runtime DLLs are copied beside generated
 executables on Windows.
 
-Set `SHARED_TEST_MAIN ON` to create one `<project>_doctest_main` compiled
-runtime and link ordinary `TESTS` executables and compiled in-source runners to
-it. The option is OFF by default. The runtime keeps its main and doctest
-implementation in separate archive objects, so tests can provide either or both
-themselves. Compile-fail tests do not link it. Assertion translation units remain
-responsible for their own doctest and standard headers.
+`SHARED_TEST_MAIN` defaults to `ON`. cpp-library compiles one doctest runtime
+for ordinary `TESTS` executables. Each executable still runs separately in CTest.
+The runtime keeps `main` and the doctest implementation in separate archive
+objects, so a test can supply either or both. Existing tests that define
+`DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN` still work. Remove that definition from tests
+that don't need a custom implementation to avoid compiling doctest separately
+for those tests.
+
+If your tests need separate, incompatible doctest configurations, pass
+`SHARED_TEST_MAIN OFF` to `cpp_library_setup()`. With `OFF`, each ordinary test
+executable must provide its own `main`. Tests that use doctest must also provide
+its implementation. Compile-fail tests and examples don't link the shared
+runtime. Include doctest and any standard headers that your assertions need in
+each test source file.
 
 The library implementation and in-source tests have a private `src/` include root.
 Place private headers in `src/private/` and include them as
@@ -1119,10 +1127,14 @@ For compiled libraries, cpp-library adds `<project>_in_source_tests` to the norm
 build and CTest, even if you omit `TESTS`. This separate executable compiles the
 implementation with testing enabled and includes every source directly, so
 registration-only translation units aren't lost inside a static archive.
-cpp-library supplies its doctest main: don't define
-`DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN` in implementation sources. Keep the existing
-mains in your `TESTS` files unchanged. Embedded tests run only in the separate
-runner, not again in each per-file executable.
+cpp-library compiles the runner's doctest main and implementation with the
+library's settings, independently of `SHARED_TEST_MAIN`. In source files compiled
+into the runner, don't define `DOCTEST_CONFIG_IMPLEMENT` or
+`DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN`, even inside a `CPP_LIBRARY_TESTING()` guard.
+Compiling another doctest implementation into the runner causes duplicate symbols
+at link time. Standalone `TESTS` executables can still provide their own main,
+doctest implementation, or both. Embedded tests run only in the separate runner,
+not again in each per-file executable.
 
 Test variants require additional implementation compilation. They use the
 library's finalized build settings, including dependencies and generated-header

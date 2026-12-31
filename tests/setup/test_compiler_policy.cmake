@@ -81,7 +81,7 @@ if(clang_tidy)
         "-DTOOLKIT_SOURCE=${toolkit_source}" -DSHARED_TEST_MAIN=ON
         "-DFETCHCONTENT_BASE_DIR=${build}/dependencies")
     execute_process(COMMAND "${CMAKE_COMMAND}" --build --preset clang-tidy
-        --target sample_doctest_main --verbose
+        --target _cpp_library_sample_doctest_main --verbose
         WORKING_DIRECTORY "${build}/source"
         RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT result EQUAL 0)

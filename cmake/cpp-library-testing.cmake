@@ -23,16 +23,16 @@ function(_cpp_library_setup_testing_config)
     target_include_directories("${ARG_TARGET}" BEFORE PRIVATE "${directory}")
 endfunction()
 
-# Creates one compiled doctest implementation/main target for a library owner.
+# Creates the private archive shared by the owner's standalone tests.
 function(_cpp_library_setup_shared_doctest_main owner)
-    set(main_target "${owner}_doctest_main")
+    set(main_target "_cpp_library_${owner}_doctest_main")
     if(NOT TARGET "${main_target}")
-        set(main "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}.cpp")
-        set(implementation "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${main_target}_implementation.cpp")
+        set(main "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${owner}_doctest_main.cpp")
+        set(implementation "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${owner}_doctest_main_implementation.cpp")
         file(CONFIGURE OUTPUT "${main}" CONTENT
             "#include <doctest/doctest.h>\nauto main(int argc, char** argv) -> int { return doctest::Context(argc, argv).run(); }\n")
         file(CONFIGURE OUTPUT "${implementation}" CONTENT
-            "#define DOCTEST_CONFIG_IMPLEMENT\n#include <doctest/doctest.h>\n")
+            "#define DOCTEST_CONFIG_IMPLEMENT\n#include <doctest/doctest.h> // IWYU pragma: keep\n")
         add_library("${main_target}" STATIC "${main}" "${implementation}")
         # Keep archive members separate so custom mains and implementations can replace either one.
         set_target_properties("${main_target}" PROPERTIES UNITY_BUILD OFF)
@@ -100,43 +100,26 @@ endfunction()
 
 # Configures the separate runner after all implementation requirements are known.
 function(_cpp_library_finish_in_source_tests source destination)
-    cmake_parse_arguments(ARG "" "SHARED_TEST_MAIN" "" ${ARGN})
     _cpp_library_finish_test_target("${source}" "${destination}")
     _cpp_library_setup_testing_config(TARGET "${destination}" ENABLED 1)
-    if(ARG_SHARED_TEST_MAIN)
-        target_link_libraries("${destination}" PRIVATE "${ARG_SHARED_TEST_MAIN}")
-    else()
-        target_link_libraries("${destination}" PRIVATE doctest::doctest)
-    endif()
+    target_link_libraries("${destination}" PRIVATE doctest::doctest)
     _cpp_library_apply_development_policy("${destination}" "${source}")
 endfunction()
 
 # Creates a separate in-source runner for compiled libraries.
 function(_cpp_library_setup_test_support)
-    cmake_parse_arguments(ARG "" "TARGET;SHARED_TEST_MAIN" "" ${ARGN})
+    cmake_parse_arguments(ARG "" "TARGET" "" ${ARGN})
     get_target_property(type "${ARG_TARGET}" TYPE)
     if(NOT type STREQUAL "INTERFACE_LIBRARY")
         set(runner "${ARG_TARGET}_in_source_tests")
         set(main "${CMAKE_CURRENT_BINARY_DIR}/cpp-library/${runner}.cpp")
-        if(ARG_SHARED_TEST_MAIN)
-            _cpp_library_setup_shared_doctest_main("${ARG_TARGET}")
-            set(shared_main "${CPP_LIBRARY_SHARED_TEST_MAIN}")
-            file(CONFIGURE OUTPUT "${main}" CONTENT "// Shared doctest runtime supplies main.\n")
-        else()
-            set(shared_main "")
-            file(CONFIGURE OUTPUT "${main}" CONTENT
-                "#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN\n#include <doctest/doctest.h>\n")
-        endif()
+        # Compile the parser with the same owner settings as the in-source tests.
+        file(CONFIGURE OUTPUT "${main}" CONTENT
+            "#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN\n#include <doctest/doctest.h> // IWYU pragma: keep\n")
         add_executable("${runner}" "${main}")
-        if(ARG_SHARED_TEST_MAIN)
-            cmake_language(EVAL CODE
-                "cmake_language(DEFER CALL _cpp_library_finish_in_source_tests
-                    [[${ARG_TARGET}]] [[${runner}]] SHARED_TEST_MAIN [[${shared_main}]])")
-        else()
-            cmake_language(EVAL CODE
-                "cmake_language(DEFER CALL _cpp_library_finish_in_source_tests
-                    [[${ARG_TARGET}]] [[${runner}]])")
-        endif()
+        cmake_language(EVAL CODE
+            "cmake_language(DEFER CALL _cpp_library_finish_in_source_tests
+                [[${ARG_TARGET}]] [[${runner}]])")
         cpp_library_copy_runtime_dlls("${runner}")
         add_test(NAME "${runner}" COMMAND "${runner}")
         _cpp_library_set_test_timeout("${ARG_TARGET}" "${runner}")
