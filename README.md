@@ -1128,9 +1128,13 @@ build and CTest, even if you omit `TESTS`. This separate executable compiles the
 implementation with testing enabled and includes every source directly, so
 registration-only translation units aren't lost inside a static archive.
 cpp-library compiles the runner's doctest main and implementation with the
-library's settings, independently of `SHARED_TEST_MAIN`. Don't define
-`DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN` in implementation sources. Embedded tests
-run only in the separate runner, not again in each per-file executable.
+library's settings, independently of `SHARED_TEST_MAIN`. In source files compiled
+into the runner, don't define `DOCTEST_CONFIG_IMPLEMENT` or
+`DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN`, even inside a `CPP_LIBRARY_TESTING()` guard.
+Compiling another doctest implementation into the runner causes duplicate symbols
+at link time. Standalone `TESTS` executables can still provide their own main,
+doctest implementation, or both. Embedded tests run only in the separate runner,
+not again in each per-file executable.
 
 Test variants require additional implementation compilation. They use the
 library's finalized build settings, including dependencies and generated-header
