@@ -34,6 +34,16 @@ foreach(case default mathjax-disabled mathjax-html-output mathjax-html-extension
         if(NOT result EQUAL 0)
             message(FATAL_ERROR "${case}: Configure failed:\n${out}\n${err}")
         endif()
+        if(case STREQUAL "default")
+            file(READ "${source}/.github/workflows/ci.yml" workflow)
+            string(REGEX MATCH "\n  docs:\n(    [^\n]*\n|\n)*" docs_job "${workflow}")
+            string(REGEX MATCH "\n    concurrency:\n(      [^\n]*\n)+" concurrency "${docs_job}")
+            if(NOT concurrency MATCHES "\n      group: (pages|\"pages\"|'pages')\n" OR
+               NOT concurrency MATCHES "\n      cancel-in-progress: false\n" OR
+               NOT concurrency MATCHES "\n      queue: max\n")
+                message(FATAL_ERROR "Generated docs job must queue Pages deployments without cancelling the active deployment")
+            endif()
+        endif()
         execute_process(COMMAND "${CMAKE_COMMAND}" --build "${binary}" --target docs
             RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err)
         if(case STREQUAL "mathjax-unmatched-format" OR case STREQUAL "mathjax-lowercase-chtml")
