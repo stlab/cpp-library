@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: BSL-1.0
+cmake_minimum_required(VERSION 3.24)
+
+get_filename_component(toolkit "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
+string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef id)
+set(root "${toolkit}/build/nominmax-${id}")
+set(source "${root}/source")
+file(MAKE_DIRECTORY "${source}/include/fixture" "${source}/src" "${source}/tests")
+
+function(run)
+    execute_process(COMMAND ${ARGV} RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT status EQUAL 0)
+        message(FATAL_ERROR "Command failed (${status}): ${ARGV}\n${out}\n${err}")
+    endif()
+endfunction()
+
+file(WRITE "${source}/CMakeLists.txt" [=[
+cmake_minimum_required(VERSION 3.24)
+include("${TOOLKIT}/cpp-library.cmake")
+project(fixture LANGUAGES CXX)
+include(CTest)
+include("${TOOLKIT}/tests/setup/fixtures/mock_doctest.cmake")
+set(CPP_LIBRARY_VERSION_fixture 1.0.0)
+set(sources)
+if(NOT HEADER_ONLY)
+    set(sources SOURCES implementation.cpp)
+endif()
+cpp_library_setup(DESCRIPTION "Windows min/max policy fixture" NAMESPACE fixture
+    HEADERS fixture.hpp ${sources} TESTS standalone.cpp SHARED_TEST_MAIN OFF)
+if(OPT_OUT)
+    set_property(TARGET fixture PROPERTY CPP_LIBRARY_DISABLE_NOMINMAX ON)
+endif()
+if(OPT_OUT)
+    if(HEADER_ONLY)
+        target_compile_definitions(fixture INTERFACE EXPECT_NO_NOMINMAX)
+    else()
+        target_compile_definitions(fixture PUBLIC EXPECT_NO_NOMINMAX)
+    endif()
+endif()
+add_executable(consumer consumer.cpp)
+target_link_libraries(consumer PRIVATE fixture::fixture)
+]=])
+
+file(WRITE "${source}/include/fixture/fixture.hpp" [=[
+#pragma once
+
+#if defined(_WIN32) && !defined(EXPECT_NO_NOMINMAX)
+#  if !defined(NOMINMAX)
+#    error Windows toolkit targets must define NOMINMAX
+#  endif
+#  include <windows.h>
+#  include <algorithm>
+inline int fixture_minmax() { return std::min(1, std::max(2, 3)); }
+#elif defined(NOMINMAX)
+#  error NOMINMAX must not be added when opted out or on a non-Windows target
+#endif
+]=])
+file(WRITE "${source}/src/implementation.cpp" "#include <fixture/fixture.hpp>\n")
+file(WRITE "${source}/tests/standalone.cpp" "#include <fixture/fixture.hpp>\nint main() { return 0; }\n")
+file(WRITE "${source}/consumer.cpp" [=[
+#ifdef NOMINMAX
+#  error The toolkit default must not propagate to consumers
+#endif
+int main() { return 0; }
+]=])
+
+foreach(mode compiled header-only opt-out)
+    set(build "${root}/${mode}")
+    set(options)
+    if(mode STREQUAL "header-only")
+        list(APPEND options -DHEADER_ONLY=ON)
+    elseif(mode STREQUAL "opt-out")
+        list(APPEND options -DOPT_OUT=ON)
+    endif()
+    run("${CMAKE_COMMAND}" -S "${source}" -B "${build}" -G Ninja
+        "-DTOOLKIT=${toolkit}" -DFIXTURE_INSTALL=OFF -DBUILD_TESTING=ON ${options})
+    run("${CMAKE_COMMAND}" --build "${build}")
+    message(STATUS "PASS NOMINMAX: ${mode}, generated tests and header verification, no consumer leakage")
+endforeach()
+
+file(REMOVE_RECURSE "${root}")

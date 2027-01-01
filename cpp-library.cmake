@@ -355,6 +355,8 @@ function(cpp_library_setup)
         set_property(TARGET "${ARG_NAME}" PROPERTY _CPP_LIBRARY_TEST_TIMEOUT "${ARG_TEST_TIMEOUT}")
     endif()
 
+    _cpp_library_apply_windows_build_policy("${ARG_NAME}" "${ARG_NAME}")
+
     if(ARG_ENABLE_THREADS)
         set(THREADS_PREFER_PTHREAD_FLAG TRUE)
         find_package(Threads REQUIRED)

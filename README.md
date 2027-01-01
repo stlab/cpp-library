@@ -1003,6 +1003,18 @@ These warning options don't propagate to production libraries, linked consumers,
 or fetched dependencies. Use unnamed parameters or `[[maybe_unused]]` for
 intentionally unused entities, and guard compiler-specific pragmas.
 
+On Windows, cpp-library defines `NOMINMAX` when compiling library sources,
+development targets, and generated header checks, regardless of compiler. This
+keeps Windows headers from defining `min` and `max` macros. The default does not
+propagate to consumers. If your public headers require `NOMINMAX`, declare it
+with `target_compile_definitions()` using `PUBLIC` for a compiled library or
+`INTERFACE` for a header-only library.
+
+If your library needs the Windows macros, set `CPP_LIBRARY_DISABLE_NOMINMAX` to
+`ON` as a target property on the library after `cpp_library_setup()`. This
+disables the toolkit default for the library and its development targets and
+header checks; it does not remove definitions supplied elsewhere.
+
 Library targets propagate `/Zc:__cplusplus` for C++ compilation with MSVC:
 `PUBLIC` for compiled libraries and `INTERFACE` for header-only libraries.
 This makes `__cplusplus` reflect the selected language standard. The option

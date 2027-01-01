@@ -128,7 +128,26 @@ function(_cpp_library_get_development_warnings output)
     set("${output}" "${warnings}" PARENT_SCOPE)
 endfunction()
 
+function(_cpp_library_apply_windows_build_policy target owner)
+    if(NOT WIN32)
+        return()
+    endif()
+
+    set(enabled "$<NOT:$<BOOL:$<TARGET_PROPERTY:${owner},CPP_LIBRARY_DISABLE_NOMINMAX>>>")
+    get_target_property(type "${target}" TYPE)
+    if(NOT type STREQUAL "INTERFACE_LIBRARY")
+        target_compile_definitions("${target}" PRIVATE "$<${enabled}:NOMINMAX>")
+    endif()
+    if(target STREQUAL owner AND PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+        # Native header checks consume interface definitions, not private ones.
+        set(check "$<STREQUAL:$<TARGET_PROPERTY:NAME>,${owner}_verify_interface_header_sets>")
+        target_compile_definitions("${owner}" INTERFACE
+            "$<BUILD_INTERFACE:$<$<AND:${enabled},${check}>:NOMINMAX>>")
+    endif()
+endfunction()
+
 function(_cpp_library_apply_development_policy target owner)
+    _cpp_library_apply_windows_build_policy("${target}" "${owner}")
     _cpp_library_get_development_warnings(warnings)
     target_compile_options("${target}" PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${warnings}>")
     get_property(command TARGET "${owner}" PROPERTY _CPP_LIBRARY_CXX_CLANG_TIDY)
