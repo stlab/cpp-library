@@ -138,11 +138,12 @@ function(_cpp_library_apply_windows_build_policy target owner)
     if(NOT type STREQUAL "INTERFACE_LIBRARY")
         target_compile_definitions("${target}" PRIVATE "$<${enabled}:NOMINMAX>")
     endif()
-    if(target STREQUAL owner AND PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+    if(target STREQUAL owner)
         # Native header checks consume interface definitions, not private ones.
+        set(verify "$<BOOL:$<TARGET_PROPERTY:${owner},VERIFY_INTERFACE_HEADER_SETS>>")
         set(check "$<STREQUAL:$<TARGET_PROPERTY:NAME>,${owner}_verify_interface_header_sets>")
         target_compile_definitions("${owner}" INTERFACE
-            "$<BUILD_INTERFACE:$<$<AND:${enabled},${check}>:NOMINMAX>>")
+            "$<BUILD_INTERFACE:$<$<AND:${enabled},${verify},${check}>:NOMINMAX>>")
     endif()
 endfunction()
 

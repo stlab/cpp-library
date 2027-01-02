@@ -744,9 +744,11 @@ cpp_library_copy_runtime_dlls(custom-test)
 ```
 
 The helper adds strict warning flags privately for C++ sources and copies the
-owner's effective toolkit clang-tidy command to the target when enabled. It
-doesn't alter source files, include directories, or unrelated targets. Call it
-for each target that needs the policy; it doesn't propagate through links.
+owner's effective toolkit clang-tidy command to the target when enabled. On
+Windows, it defines `NOMINMAX` privately on `TARGET` unless you set
+`CPP_LIBRARY_DISABLE_NOMINMAX` to `ON` on `OWNER`. It doesn't alter source files,
+include directories, or unrelated targets. Call it for each target that needs
+the policy; it doesn't propagate through links.
 Toolkit-created tests and examples already receive this policy.
 
 ### `cpp_library_copy_runtime_dlls`
@@ -1224,14 +1226,18 @@ In top-level projects with `BUILD_TESTING=ON`, the normal build compiles each
 header in the library's `PUBLIC` and `INTERFACE` CMake header file sets in a
 separate translation unit. This includes generated headers and file sets added
 after `cpp_library_setup()`. No separate option or duplicate header list is
-needed. These checks aren't added when a client consumes your library as a
-subproject.
+needed. cpp-library doesn't enable these checks automatically in subprojects.
 
 Each check uses the library's public usage requirements and configured C++
 standard, supporting C++17, C++20, and C++23. It doesn't force every library to
-compile in all three modes. Unlike [clangd indexing](#clangd-and-vscode), this
-checks that headers compile independently of include order. The checks run
-during `cmake --build`, not during configuration or `ctest`.
+compile in all three modes. On Windows, the check also receives cpp-library's
+`NOMINMAX` default unless the library opts out. A passing check doesn't tell you
+whether a consumer gets `NOMINMAX`. If a public header requires the definition,
+publish it as a `PUBLIC` or `INTERFACE` compile definition.
+
+Unlike [clangd indexing](#clangd-and-vscode), this checks that headers compile
+independently of include order. The checks run during `cmake --build`, not
+during configuration or `ctest`.
 
 Keep every public header self-contained. If a header doesn't apply to the
 configured target, guard its platform-specific contents with the C++
