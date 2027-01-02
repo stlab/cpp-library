@@ -1005,17 +1005,17 @@ These warning options don't propagate to production libraries, linked consumers,
 or fetched dependencies. Use unnamed parameters or `[[maybe_unused]]` for
 intentionally unused entities, and guard compiler-specific pragmas.
 
-On Windows, cpp-library defines `NOMINMAX` when compiling library sources,
-development targets, and generated header checks, regardless of compiler. This
-keeps Windows headers from defining `min` and `max` macros. The default does not
-propagate to consumers. If your public headers require `NOMINMAX`, declare it
+On Windows, cpp-library defines `NOMINMAX` privately for library sources and
+development targets, regardless of compiler. This keeps Windows headers from
+defining `min` and `max` macros. The default doesn't apply to consumers or
+public-header checks. If your public headers require `NOMINMAX`, declare it
 with `target_compile_definitions()` using `PUBLIC` for a compiled library or
 `INTERFACE` for a header-only library.
 
 If your library needs the Windows macros, set `CPP_LIBRARY_DISABLE_NOMINMAX` to
 `ON` as a target property on the library after `cpp_library_setup()`. This
-disables the toolkit default for the library and its development targets and
-header checks; it does not remove definitions supplied elsewhere.
+disables the toolkit default for the library and its development targets; it
+doesn't remove definitions supplied elsewhere.
 
 Library targets propagate `/Zc:__cplusplus` for C++ compilation with MSVC:
 `PUBLIC` for compiled libraries and `INTERFACE` for header-only libraries.
@@ -1230,9 +1230,8 @@ needed. cpp-library doesn't enable these checks automatically in subprojects.
 
 Each check uses the library's public usage requirements and configured C++
 standard, supporting C++17, C++20, and C++23. It doesn't force every library to
-compile in all three modes. On Windows, the check also receives cpp-library's
-`NOMINMAX` default unless the library opts out. A passing check doesn't tell you
-whether a consumer gets `NOMINMAX`. If a public header requires the definition,
+compile in all three modes. On Windows, the checks don't receive cpp-library's
+private `NOMINMAX` default. If a public header requires the definition,
 publish it as a `PUBLIC` or `INTERFACE` compile definition.
 
 Unlike [clangd indexing](#clangd-and-vscode), this checks that headers compile
