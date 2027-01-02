@@ -744,9 +744,11 @@ cpp_library_copy_runtime_dlls(custom-test)
 ```
 
 The helper adds strict warning flags privately for C++ sources and copies the
-owner's effective toolkit clang-tidy command to the target when enabled. It
-doesn't alter source files, include directories, or unrelated targets. Call it
-for each target that needs the policy; it doesn't propagate through links.
+owner's effective toolkit clang-tidy command to the target when enabled. On
+Windows, it defines `NOMINMAX` privately on `TARGET` unless you set
+`CPP_LIBRARY_DISABLE_NOMINMAX` to `ON` on `OWNER`. It doesn't alter source files,
+include directories, or unrelated targets. Call it for each target that needs
+the policy; it doesn't propagate through links.
 Toolkit-created tests and examples already receive this policy.
 
 ### `cpp_library_copy_runtime_dlls`
@@ -1003,6 +1005,20 @@ These warning options don't propagate to production libraries, linked consumers,
 or fetched dependencies. Use unnamed parameters or `[[maybe_unused]]` for
 intentionally unused entities, and guard compiler-specific pragmas.
 
+On Windows, cpp-library defines `NOMINMAX` privately for library sources and
+development targets, regardless of compiler. This keeps Windows headers from
+defining `min` and `max` macros. The default doesn't apply to consumers or
+public-header checks. If your public headers require `NOMINMAX`, declare it
+with `target_compile_definitions()` using `PUBLIC` for a compiled library or
+`INTERFACE` for a header-only library.
+
+If your source already uses `#define NOMINMAX`, guard it with
+`#ifndef NOMINMAX` to avoid a macro redefinition diagnostic. If you can't
+change that source or your library needs the Windows macros, set
+`CPP_LIBRARY_DISABLE_NOMINMAX` to `ON` as a target property on the library
+after `cpp_library_setup()`. This disables the toolkit default for the library
+and its development targets; it doesn't remove definitions supplied elsewhere.
+
 Library targets propagate `/Zc:__cplusplus` for C++ compilation with MSVC:
 `PUBLIC` for compiled libraries and `INTERFACE` for header-only libraries.
 This makes `__cplusplus` reflect the selected language standard. The option
@@ -1212,14 +1228,17 @@ In top-level projects with `BUILD_TESTING=ON`, the normal build compiles each
 header in the library's `PUBLIC` and `INTERFACE` CMake header file sets in a
 separate translation unit. This includes generated headers and file sets added
 after `cpp_library_setup()`. No separate option or duplicate header list is
-needed. These checks aren't added when a client consumes your library as a
-subproject.
+needed. cpp-library doesn't enable these checks automatically in subprojects.
 
 Each check uses the library's public usage requirements and configured C++
 standard, supporting C++17, C++20, and C++23. It doesn't force every library to
-compile in all three modes. Unlike [clangd indexing](#clangd-and-vscode), this
-checks that headers compile independently of include order. The checks run
-during `cmake --build`, not during configuration or `ctest`.
+compile in all three modes. On Windows, the checks don't receive cpp-library's
+private `NOMINMAX` default. If a public header requires the definition,
+publish it as a `PUBLIC` or `INTERFACE` compile definition.
+
+Unlike [clangd indexing](#clangd-and-vscode), this checks that headers compile
+independently of include order. The checks run during `cmake --build`, not
+during configuration or `ctest`.
 
 Keep every public header self-contained. If a header doesn't apply to the
 configured target, guard its platform-specific contents with the C++
