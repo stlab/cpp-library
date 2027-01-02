@@ -139,12 +139,21 @@ function(_cpp_library_apply_windows_build_policy target owner)
         target_compile_definitions("${target}" PRIVATE "$<${enabled}:NOMINMAX>")
     endif()
     if(target STREQUAL owner)
-        # Native header checks consume interface definitions, not private ones.
-        set(verify "$<BOOL:$<TARGET_PROPERTY:${owner},VERIFY_INTERFACE_HEADER_SETS>>")
-        set(check "$<STREQUAL:$<TARGET_PROPERTY:NAME>,${owner}_verify_interface_header_sets>")
-        target_compile_definitions("${owner}" INTERFACE
-            "$<BUILD_INTERFACE:$<$<AND:${enabled},${verify},${check}>:NOMINMAX>>")
+        cmake_language(EVAL CODE
+            "cmake_language(DEFER DIRECTORY [[${CMAKE_SOURCE_DIR}]] CALL _cpp_library_apply_windows_header_policy [[${owner}]] [[${enabled}]])")
     endif()
+endfunction()
+
+function(_cpp_library_apply_windows_header_policy owner enabled)
+    set(verifier "${owner}_verify_interface_header_sets")
+    # CMake creates native verifiers after configuration. Any existing target is user-defined.
+    if(TARGET "${verifier}")
+        return()
+    endif()
+    set(verify "$<BOOL:$<TARGET_PROPERTY:${owner},VERIFY_INTERFACE_HEADER_SETS>>")
+    set(check "$<STREQUAL:$<TARGET_PROPERTY:NAME>,${verifier}>")
+    target_compile_definitions("${owner}" INTERFACE
+        "$<BUILD_INTERFACE:$<$<AND:${enabled},${verify},${check}>:NOMINMAX>>")
 endfunction()
 
 function(_cpp_library_apply_development_policy target owner)

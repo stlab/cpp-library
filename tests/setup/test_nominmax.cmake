@@ -43,6 +43,9 @@ if(CHECK_NAME_COLLISION)
     add_executable(fixture_verify_interface_header_sets consumer.cpp)
     target_link_libraries(fixture_verify_interface_header_sets PRIVATE fixture::fixture)
 endif()
+if(SKIP_VERIFICATION_HEADER)
+    set_source_files_properties(include/fixture/fixture.hpp PROPERTIES SKIP_LINTING ON)
+endif()
 ]=])
 
 file(WRITE "${source}/include/fixture/fixture.hpp" [=[
@@ -68,7 +71,11 @@ file(WRITE "${source}/consumer.cpp" [=[
 int main() { return 0; }
 ]=])
 
-foreach(mode no-verifier compiled header-only opt-out header-only-opt-out explicit-verifier)
+set(modes no-verifier compiled header-only opt-out header-only-opt-out explicit-verifier)
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.27)
+    list(PREPEND modes skipped-verifier)
+endif()
+foreach(mode IN LISTS modes)
     set(build "${root}/${mode}")
     set(options)
     set(build_target)
@@ -83,9 +90,12 @@ foreach(mode no-verifier compiled header-only opt-out header-only-opt-out explic
         set(testing OFF)
         list(APPEND options -DCMAKE_VERIFY_INTERFACE_HEADER_SETS=ON)
         set(build_target --target fixture_verify_interface_header_sets)
-    elseif(mode STREQUAL "no-verifier")
+    elseif(mode MATCHES "^(no|skipped)-verifier$")
         set(testing OFF)
         list(APPEND options -DCHECK_NAME_COLLISION=ON)
+        if(mode STREQUAL "skipped-verifier")
+            list(APPEND options -DCMAKE_VERIFY_INTERFACE_HEADER_SETS=ON -DSKIP_VERIFICATION_HEADER=ON)
+        endif()
     endif()
     run("${CMAKE_COMMAND}" -S "${source}" -B "${build}" -G Ninja
         "-DTOOLKIT=${toolkit}" -DFIXTURE_INSTALL=OFF "-DBUILD_TESTING=${testing}" ${options})
