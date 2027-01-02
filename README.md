@@ -1012,10 +1012,12 @@ public-header checks. If your public headers require `NOMINMAX`, declare it
 with `target_compile_definitions()` using `PUBLIC` for a compiled library or
 `INTERFACE` for a header-only library.
 
-If your library needs the Windows macros, set `CPP_LIBRARY_DISABLE_NOMINMAX` to
-`ON` as a target property on the library after `cpp_library_setup()`. This
-disables the toolkit default for the library and its development targets; it
-doesn't remove definitions supplied elsewhere.
+If your source already uses `#define NOMINMAX`, guard it with
+`#ifndef NOMINMAX` to avoid a macro redefinition diagnostic. If you can't
+change that source or your library needs the Windows macros, set
+`CPP_LIBRARY_DISABLE_NOMINMAX` to `ON` as a target property on the library
+after `cpp_library_setup()`. This disables the toolkit default for the library
+and its development targets; it doesn't remove definitions supplied elsewhere.
 
 Library targets propagate `/Zc:__cplusplus` for C++ compilation with MSVC:
 `PUBLIC` for compiled libraries and `INTERFACE` for header-only libraries.

@@ -38,16 +38,16 @@ if(OPT_OUT)
     endif()
 endif()
 if(WIN32 AND PUBLISH_NOMINMAX)
-    target_compile_definitions(fixture INTERFACE EXPECT_PUBLIC_NOMINMAX NOMINMAX)
+    target_compile_definitions(fixture INTERFACE NOMINMAX)
 endif()
 add_executable(consumer consumer.cpp)
 target_link_libraries(consumer PRIVATE fixture::fixture)
 ]=])
 
-file(WRITE "${source}/include/fixture/fixture.hpp" [=[
+set(public_header [=[
 #pragma once
 
-#if defined(NOMINMAX) != defined(EXPECT_PUBLIC_NOMINMAX)
+#if defined(NOMINMAX) != (defined(_WIN32) && @expect_public_nominmax@)
 #  error Header checks and consumers must see only the published NOMINMAX definition
 #endif
 ]=])
@@ -75,6 +75,7 @@ foreach(mode compiled header-only opt-out header-only-opt-out explicit-verifier 
     set(options)
     set(build_target)
     set(testing ON)
+    set(expect_public_nominmax 0)
     if(mode MATCHES "^header-only")
         list(APPEND options -DHEADER_ONLY=ON)
     endif()
@@ -86,8 +87,11 @@ foreach(mode compiled header-only opt-out header-only-opt-out explicit-verifier 
         list(APPEND options -DCMAKE_VERIFY_INTERFACE_HEADER_SETS=ON)
         set(build_target --target fixture_verify_interface_header_sets)
     elseif(mode STREQUAL "published-definition")
+        set(expect_public_nominmax 1)
         list(APPEND options -DPUBLISH_NOMINMAX=ON)
     endif()
+    string(CONFIGURE "${public_header}" configured_header @ONLY)
+    file(WRITE "${source}/include/fixture/fixture.hpp" "${configured_header}")
     run("${CMAKE_COMMAND}" -S "${source}" -B "${build}" -G Ninja
         "-DTOOLKIT=${toolkit}" -DFIXTURE_INSTALL=OFF "-DBUILD_TESTING=${testing}" ${options})
     run("${CMAKE_COMMAND}" --build "${build}" ${build_target})
